@@ -1,0 +1,2150 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#090A0F" />
+  <title>AURELIA // ENTERPRISE POS — 旗艦雙螢幕智慧收銀與顧客顯示系統</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Playfair Display, Inter, Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+TC:wght@300;400;500;700;900&family=Playfair+Display:ital,wght@0,500;0,700;0,800;1,500&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- PeerJS (WebRTC 跨裝置即時雙向通訊) -->
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <!-- QRCode.js (動態生成掃碼配對 QR Code) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            serif: ['"Playfair Display"', '"Noto Sans TC"', 'serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+          colors: {
+            obsidian: {
+              950: '#06070A',
+              900: '#090A0F',
+              850: '#0F1118',
+              800: '#14161E',
+              700: '#1E212D',
+            },
+            champagne: {
+              100: '#FBF7E8',
+              200: '#F3E5AB',
+              300: '#E6CE7D',
+              400: '#D4AF37',
+              500: '#B89225',
+              600: '#8F6F16',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Noto Sans TC', 'Inter', sans-serif;
+      background-color: #090A0F;
+      color: #F8FAFC;
+      overflow-x: hidden;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .luxury-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .luxury-scroll::-webkit-scrollbar-track { background: rgba(15, 17, 24, 0.4); }
+    .luxury-scroll::-webkit-scrollbar-thumb { background: rgba(212, 175, 55, 0.35); border-radius: 9999px; }
+
+    /* 奢華玻璃擬態與香檳金微光 */
+    .glass-panel {
+      background: rgba(20, 22, 30, 0.85);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(212, 175, 55, 0.16);
+    }
+    .gold-glow {
+      box-shadow: 0 0 40px -10px rgba(212, 175, 55, 0.25);
+    }
+    .gold-border-gradient {
+      border: 1px solid transparent;
+      background: linear-gradient(#14161E, #14161E) padding-box,
+                  linear-gradient(135deg, rgba(212, 175, 55, 0.6), rgba(243, 229, 171, 0.15), rgba(212, 175, 55, 0.4)) border-box;
+    }
+
+    /* Ken Burns 電影級緩慢縮放動畫 */
+    @keyframes kenBurns {
+      0% { transform: scale(1) translate(0, 0); }
+      50% { transform: scale(1.08) translate(-1%, -1%); }
+      100% { transform: scale(1) translate(0, 0); }
+    }
+    .animate-ken-burns {
+      animation: kenBurns 16s ease-in-out infinite;
+    }
+
+    @keyframes pulseGoldRing {
+      0% { transform: scale(0.88); opacity: 0.9; }
+      75% { transform: scale(1.32); opacity: 0; }
+      100% { transform: scale(1.32); opacity: 0; }
+    }
+    .animate-gold-ring {
+      animation: pulseGoldRing 2.2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+    }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      animation: fadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes tickerMove {
+      0% { transform: translateX(100%); }
+      100% { transform: translateX(-100%); }
+    }
+    .animate-ticker {
+      display: inline-block;
+      white-space: nowrap;
+      animation: tickerMove 24s linear infinite;
+    }
+
+    /* QR Code 置中樣式 */
+    #pairing-qr-box img, #pairing-qr-box canvas {
+      margin: 0 auto;
+      border-radius: 0.5rem;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col select-none bg-obsidian-900 text-slate-100">
+
+  <!-- =========================================================================
+       視圖 0：AURELIA 旗艦角色選擇入口 (無 ?mode= 參數時顯示)
+       ========================================================================= -->
+  <div id="view-launcher" class="hidden min-h-screen flex-col items-center justify-center p-5 sm:p-8 relative overflow-hidden">
+    <!-- 環境香檳金光暈背景 -->
+    <div class="w-[520px] h-[520px] rounded-full bg-champagne-400/10 blur-[130px] absolute -top-32 left-1/2 -translate-x-1/2 pointer-events-none"></div>
+    <div class="w-[380px] h-[380px] rounded-full bg-amber-600/5 blur-[110px] absolute bottom-0 right-10 pointer-events-none"></div>
+
+    <div class="max-w-5xl w-full space-y-8 z-10 animate-fade-up">
+      <!-- 頂部品牌徽章與標題 -->
+      <div class="text-center space-y-3">
+        <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-obsidian-800/90 border border-champagne-400/30 text-champagne-200 text-xs font-medium tracking-[0.2em] uppercase">
+          <span class="w-1.5 h-1.5 rounded-full bg-champagne-400 animate-ping"></span>
+          <span>AURELIA FLAGSHIP SUITE · V8.4 ENTERPRISE</span>
+        </div>
+        <h1 class="font-serif text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-white">
+          AURELIA <span class="text-transparent bg-clip-text bg-gradient-to-r from-champagne-200 via-champagne-400 to-champagne-200">ENTERPRISE POS</span>
+        </h1>
+        <p class="text-sm sm:text-base text-slate-400 max-w-2xl mx-auto font-light leading-relaxed">
+          專為頂級精品百貨、私人招待所與旗艦餐飲打造之雙螢幕智慧收銀中樞。具備毫秒級跨裝置加密同步、VIP 禮遇識別與顧客副螢幕即時電子簽名系統。
+        </p>
+      </div>
+
+      <!-- 三大角色啟動卡片 -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <!-- 1. iPad 旗艦收銀終端 -->
+        <button onclick="launchMode('pos')"
+          class="group gold-border-gradient rounded-3xl p-6 sm:p-7 text-left transition-all duration-300 hover:-translate-y-1.5 gold-glow flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-6">
+              <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-champagne-300 to-champagne-500 text-obsidian-950 flex items-center justify-center shadow-lg shadow-champagne-400/20 group-hover:scale-105 transition-transform">
+                <i data-lucide="tablet" class="w-7 h-7 stroke-[2.2]"></i>
+              </div>
+              <span class="text-[10px] font-mono tracking-widest text-champagne-400 border border-champagne-400/30 px-2.5 py-1 rounded-full">HOST TERMINAL</span>
+            </div>
+            <h2 class="text-xl font-bold text-white tracking-tight">我是平板（旗艦收銀終端）</h2>
+            <p class="text-xs text-slate-400 mt-2.5 leading-relaxed">
+              啟動櫃檯主控終端（POS Terminal），支援黑卡 VIP 會員禮遇連動、多元支付結帳、即時營運儀表板與顧客電子簽名核驗。
+            </p>
+          </div>
+          <div class="mt-7 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs font-bold text-champagne-300">
+            <span>啟動旗艦收銀終端</span>
+            <i data-lucide="arrow-right" class="w-4 h-4 group-hover:translate-x-1.5 transition-transform"></i>
+          </div>
+        </button>
+
+        <!-- 2. iPhone VIP 顧客顯示副螢幕 (內建 4 位數代碼直連框) -->
+        <div class="gold-border-gradient rounded-3xl p-6 sm:p-7 text-left flex flex-col justify-between transition-all duration-300 hover:-translate-y-1.5">
+          <div>
+            <div class="flex items-center justify-between mb-6">
+              <div class="w-14 h-14 rounded-2xl bg-obsidian-700 border border-champagne-400/40 text-champagne-300 flex items-center justify-center">
+                <i data-lucide="smartphone" class="w-7 h-7 stroke-[2]"></i>
+              </div>
+              <span class="text-[10px] font-mono tracking-widest text-emerald-400 border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 rounded-full">VIP DISPLAY</span>
+            </div>
+            <h2 class="text-xl font-bold text-white tracking-tight">我是手機（VIP 顧客顯示副螢幕）</h2>
+            <p class="text-xs text-slate-400 mt-2 leading-relaxed">
+              可直接用 iPhone 相機掃描平板 QR Code 秒連，或於下方輸入平板右上角顯示的 4 位數櫃檯配對代碼。
+            </p>
+
+            <!-- 4 位數房間代碼輸入框 -->
+            <div class="mt-4 flex items-center gap-2">
+              <div class="flex-1 flex items-center bg-obsidian-950 border border-slate-700 focus-within:border-champagne-400 rounded-xl px-3 py-2">
+                <span class="text-xs font-mono text-slate-500 mr-1.5">ROOM</span>
+                <input id="launcher-room-input" type="tel" maxlength="4" placeholder="8824"
+                  class="w-full bg-transparent font-mono font-bold text-base tracking-[0.25em] text-champagne-200 focus:outline-none tabular-nums" />
+              </div>
+              <button onclick="launchCustomerWithInput()"
+                class="px-4 py-2.5 rounded-xl bg-champagne-400 hover:bg-champagne-300 text-obsidian-950 font-bold text-xs transition shrink-0 active:scale-95">
+                連線
+              </button>
+            </div>
+          </div>
+
+          <button onclick="launchMode('customer')"
+            class="mt-5 pt-4 border-t border-slate-800/80 w-full flex items-center justify-between text-xs font-bold text-slate-300 hover:text-champagne-300 transition">
+            <span>先開啟待機廣告看板畫面</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- 3. 雙螢幕並排展示模式 (Demo Preview) -->
+        <button onclick="launchMode('preview')"
+          class="group gold-border-gradient rounded-3xl p-6 sm:p-7 text-left transition-all duration-300 hover:-translate-y-1.5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-6">
+              <div class="w-14 h-14 rounded-2xl bg-obsidian-700 border border-slate-700 text-slate-200 group-hover:border-champagne-400/50 group-hover:text-champagne-300 flex items-center justify-center transition">
+                <i data-lucide="columns-2" class="w-7 h-7 stroke-[2]"></i>
+              </div>
+              <span class="text-[10px] font-mono tracking-widest text-sky-400 border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 rounded-full">EXECUTIVE DEMO</span>
+            </div>
+            <h2 class="text-xl font-bold text-white tracking-tight">雙螢幕並排展示模式</h2>
+            <p class="text-xs text-slate-400 mt-2.5 leading-relaxed">
+              專為高階客戶簡報設計。左側顯示 iPad 旗艦收銀終端，右側嵌入直立式 iPhone VIP 副螢幕外框，完整演示簽名與結帳連動。
+            </p>
+          </div>
+          <div class="mt-7 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs font-bold text-slate-300 group-hover:text-champagne-300 transition">
+            <span>進入雙螢幕簡報模式</span>
+            <i data-lucide="arrow-right" class="w-4 h-4 group-hover:translate-x-1.5 transition-transform"></i>
+          </div>
+        </button>
+      </div>
+
+      <!-- 底部系統安全與連線資訊列 -->
+      <div class="glass-panel rounded-2xl px-5 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
+        <div class="flex items-center gap-2.5">
+          <i data-lucide="shield-check" class="w-4 h-4 text-champagne-400 shrink-0"></i>
+          <span>端對端 WebRTC 點對點加密傳輸 · 支援跨網路與行動熱點零延遲雙向同步</span>
+        </div>
+        <span id="launcher-host-info" class="font-mono text-[11px] text-slate-500"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       視圖 1：iPad 旗艦收銀終端 (POS Terminal) + 並排預覽外框
+       ========================================================================= -->
+  <div id="view-pos-workspace" class="hidden flex-1 flex-col lg:flex-row min-h-screen bg-obsidian-950">
+
+    <!-- 左側/主區域：iPad 旗艦收銀終端 -->
+    <div class="flex-1 flex flex-col min-w-0 bg-obsidian-900">
+
+      <!-- 頂部高階指揮官導覽列 (Executive Header) -->
+      <header class="bg-obsidian-950/95 backdrop-blur-xl border-b border-slate-800/90 px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0 z-30">
+        <!-- 左側：品牌 Logo 與 Terminal ID -->
+        <div class="flex items-center gap-3">
+          <button onclick="backToLauncher()" title="返回系統入口"
+            class="w-9 h-9 rounded-xl bg-obsidian-800 hover:bg-obsidian-700 border border-slate-800 flex items-center justify-center text-slate-400 hover:text-champagne-300 transition">
+            <i data-lucide="layout-grid" class="w-4 h-4"></i>
+          </button>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-serif font-bold tracking-wider text-sm sm:text-base text-white">
+                AURELIA <span class="text-champagne-400 font-sans font-light text-xs sm:text-sm">// ENTERPRISE TERMINAL</span>
+              </span>
+            </div>
+            <div class="flex items-center gap-2 mt-0.5 text-[11px] text-slate-400 font-mono">
+              <span>TERM-01 · 台北信義旗艦殿</span>
+              <span class="text-slate-600">|</span>
+              <span id="pos-room-display" class="text-champagne-300 font-bold">ROOM: ----</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 中央：三大企業模組分頁 (收銀結帳 / 交易紀錄 / 營運分析) -->
+        <nav class="flex items-center bg-obsidian-800 p-1 rounded-xl border border-slate-800">
+          <button onclick="switchPosTab('pos')" id="nav-tab-pos"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 bg-champagne-400 text-obsidian-950 shadow">
+            <i data-lucide="credit-card" class="w-3.5 h-3.5"></i>
+            <span>收銀結帳 (POS)</span>
+          </button>
+          <button onclick="switchPosTab('orders')" id="nav-tab-orders"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-400 hover:text-white">
+            <i data-lucide="receipt-text" class="w-3.5 h-3.5"></i>
+            <span>交易紀錄 (Orders)</span>
+          </button>
+          <button onclick="switchPosTab('analytics')" id="nav-tab-analytics"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-400 hover:text-white">
+            <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
+            <span>營運分析 (Analytics)</span>
+          </button>
+        </nav>
+
+        <!-- 右側：即時連線延遲狀態膠囊 + 配對顧客手機 (QR) -->
+        <div class="flex items-center gap-2">
+          <!-- 連線延遲狀態 -->
+          <div id="pos-conn-pill" class="px-3 py-1.5 rounded-xl bg-obsidian-800 border border-slate-700/80 flex items-center gap-2 text-xs">
+            <span id="pos-conn-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            <span id="pos-conn-label" class="font-mono text-[11px] text-slate-300">未配對</span>
+          </div>
+
+          <!-- 配對顧客手機 QR 鈕 -->
+          <button onclick="openPairingModal()"
+            class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-champagne-300 via-champagne-400 to-champagne-500 hover:brightness-110 text-obsidian-950 font-bold text-xs shadow-lg shadow-champagne-400/20 flex items-center gap-1.5 transition active:scale-95">
+            <span>📱 配對顧客手機 (QR)</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- =====================================================================
+           分頁 A：收銀結帳主畫面 (Catalog + VIP Cart)
+           ===================================================================== -->
+      <div id="pos-page-pos" class="flex-1 flex flex-col md:flex-row overflow-hidden">
+
+        <!-- 左/中央：典藏商品目錄區 (佔 60%) -->
+        <div class="flex-1 md:w-[60%] flex flex-col bg-obsidian-900 border-b md:border-b-0 md:border-r border-slate-800/90 overflow-hidden">
+          <!-- 分類篩選膠囊 + 搜尋欄 -->
+          <div class="px-4 py-3 bg-obsidian-850 border-b border-slate-800/80 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shrink-0">
+            <div id="pos-category-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              <!-- JS 動態生成 -->
+            </div>
+            <div class="relative sm:w-52 shrink-0">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="pos-search-input" type="text" oninput="renderCatalog()" placeholder="搜尋典藏品項 / SKU..."
+                class="w-full bg-obsidian-950 border border-slate-800 focus:border-champagne-400/60 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none" />
+            </div>
+          </div>
+
+          <!-- 精品商品卡片網格 -->
+          <div class="flex-1 p-4 overflow-y-auto luxury-scroll">
+            <div id="pos-catalog-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+              <!-- JS 動態生成 -->
+            </div>
+          </div>
+        </div>
+
+        <!-- 右側：VIP 禮遇選擇與結帳明細面板 (佔 40%) -->
+        <div class="w-full md:w-[40%] bg-obsidian-850 flex flex-col justify-between overflow-hidden">
+
+          <!-- 1. VIP 會員禮遇選擇器 (即時同步至顧客 iPhone 歡迎橫幅) -->
+          <div class="p-3.5 bg-obsidian-950/70 border-b border-slate-800/90 space-y-2 shrink-0">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold tracking-wider uppercase text-champagne-400 flex items-center gap-1.5">
+                <i data-lucide="crown" class="w-3.5 h-3.5"></i>
+                <span>貴賓禮遇識別 (VIP Tier Sync)</span>
+              </span>
+              <span id="vip-tier-badge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400">WALK-IN</span>
+            </div>
+            <select id="vip-member-select" onchange="handleVipChange(this.value)"
+              class="w-full bg-obsidian-800 border border-slate-700 focus:border-champagne-400 rounded-xl px-3 py-2 text-xs font-medium text-white focus:outline-none cursor-pointer">
+              <option value="walkin">一般貴賓 (Walk-in · 原價禮遇)</option>
+              <option value="black">陳冠宇 先生 · 黑卡頂級會員 · 享 9 折禮遇</option>
+              <option value="diamond">林雅筑 女士 · 鑽石會員 · 享 95 折禮遇</option>
+              <option value="chairman">張承翰 董事長 · 私人會所創始董事 · 享 85 折</option>
+            </select>
+          </div>
+
+          <!-- 2. 購物車明細標頭與清單 -->
+          <div class="px-4 py-2 border-b border-slate-800/70 flex items-center justify-between bg-obsidian-900/40 shrink-0">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-slate-300">選購清單明細</span>
+              <span id="pos-cart-count" class="px-2 py-0.5 rounded-full bg-champagne-400/20 text-champagne-300 font-mono text-[11px] font-bold tabular-nums">0</span>
+            </div>
+            <button onclick="clearPosCart()" id="btn-clear-cart"
+              class="text-[11px] text-rose-400 hover:text-rose-300 font-medium px-2 py-1 rounded-lg hover:bg-rose-500/10 transition disabled:opacity-30" disabled>
+              清空清單
+            </button>
+          </div>
+
+          <div id="pos-cart-items" class="flex-1 overflow-y-auto luxury-scroll p-3.5 space-y-2.5 min-h-[150px] max-h-[260px] md:max-h-none">
+            <div id="pos-cart-empty" class="h-full flex flex-col items-center justify-center text-slate-500 py-8">
+              <div class="w-12 h-12 rounded-2xl bg-obsidian-800 border border-slate-800 flex items-center justify-center mb-2.5 text-champagne-400/50">
+                <i data-lucide="sparkles" class="w-6 h-6"></i>
+              </div>
+              <p class="text-xs font-bold text-slate-400">尚未加入任何典藏品項</p>
+              <p class="text-[11px] text-slate-500 mt-0.5">點擊左側商品將即時鏡像至 VIP 顧客副螢幕</p>
+            </div>
+          </div>
+
+          <!-- 3. 金額試算 (小計 / VIP 禮遇折抵 / 5% 營業稅與服務費 / 總計) -->
+          <div class="p-4 bg-obsidian-950 border-t border-slate-800 space-y-3 shrink-0">
+            <div class="space-y-1.5 text-xs tabular-nums">
+              <div class="flex justify-between text-slate-400">
+                <span>商品小計 (Subtotal)</span>
+                <span id="pos-subtotal" class="font-mono text-slate-200">NT$ 0</span>
+              </div>
+              <div class="flex justify-between text-champagne-400">
+                <span id="pos-discount-label">VIP 會員禮遇折抵</span>
+                <span id="pos-discount" class="font-mono">- NT$ 0</span>
+              </div>
+              <div class="flex justify-between text-slate-500">
+                <span>尊榮服務與稅額 (5% Tax & Service)</span>
+                <span id="pos-tax" class="font-mono">NT$ 0</span>
+              </div>
+              <div class="pt-2 border-t border-slate-800 flex items-baseline justify-between">
+                <span class="text-sm font-bold text-white">應收總金額</span>
+                <span id="pos-grand-total" class="text-2xl sm:text-3xl font-bold font-mono text-champagne-300 tracking-tight">NT$ 0</span>
+              </div>
+            </div>
+
+            <button onclick="openCheckoutModal()" id="btn-trigger-checkout"
+              class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-champagne-300 via-champagne-400 to-champagne-500 hover:brightness-110 text-obsidian-950 font-black text-sm shadow-xl shadow-champagne-400/20 flex items-center justify-center gap-2 transition active:scale-[0.98] disabled:opacity-35 disabled:pointer-events-none" disabled>
+              <i data-lucide="shield-check" class="w-4 h-4 stroke-[2.5]"></i>
+              <span>進行尊榮結帳 (Checkout)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- =====================================================================
+           分頁 B：交易紀錄 (Orders History)
+           ===================================================================== -->
+      <div id="pos-page-orders" class="hidden flex-1 flex-col p-4 sm:p-6 overflow-y-auto luxury-scroll space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-bold text-white">即時交易帳務紀錄 (Session Ledger)</h2>
+            <p class="text-xs text-slate-400">所有已完成之交易皆包含數位簽章存證與電子明細</p>
+          </div>
+          <span id="orders-count-pill" class="px-3 py-1 rounded-full bg-obsidian-800 border border-slate-700 text-xs font-mono text-champagne-300">
+            共 0 筆交易
+          </span>
+        </div>
+
+        <div id="orders-table-container" class="glass-panel rounded-2xl overflow-hidden">
+          <!-- JS 動態生成交易列表 -->
+        </div>
+      </div>
+
+      <!-- =====================================================================
+           分頁 C：營運分析儀表板 (Executive Analytics)
+           ===================================================================== -->
+      <div id="pos-page-analytics" class="hidden flex-1 flex-col p-4 sm:p-6 overflow-y-auto luxury-scroll space-y-5">
+        <div>
+          <h2 class="text-lg font-bold text-white">旗艦店即時營運分析 (Executive KPI Suite)</h2>
+          <p class="text-xs text-slate-400">即時彙整今日營收動能、平均客單價與 VIP 會員貢獻佔比</p>
+        </div>
+
+        <!-- 四大 KPI 卡片 -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 tabular-nums">
+          <div class="glass-panel rounded-2xl p-4 space-y-1">
+            <span class="text-[11px] text-slate-400 flex items-center gap-1.5"><i data-lucide="trending-up" class="w-3.5 h-3.5 text-champagne-400"></i> 今日累計營業額</span>
+            <p id="kpi-total-rev" class="text-xl sm:text-2xl font-bold font-mono text-champagne-300 pt-1">NT$ 0</p>
+            <span class="text-[10px] text-emerald-400">+18.4% 較昨日同時段</span>
+          </div>
+          <div class="glass-panel rounded-2xl p-4 space-y-1">
+            <span class="text-[11px] text-slate-400 flex items-center gap-1.5"><i data-lucide="gem" class="w-3.5 h-3.5 text-sky-400"></i> 平均客單價 (ATV)</span>
+            <p id="kpi-avg-ticket" class="text-xl sm:text-2xl font-bold font-mono text-white pt-1">NT$ 0</p>
+            <span class="text-[10px] text-slate-400">高淨值精品零售基準</span>
+          </div>
+          <div class="glass-panel rounded-2xl p-4 space-y-1">
+            <span class="text-[11px] text-slate-400 flex items-center gap-1.5"><i data-lucide="crown" class="w-3.5 h-3.5 text-amber-400"></i> VIP 貴賓營收佔比</span>
+            <p id="kpi-vip-ratio" class="text-xl sm:text-2xl font-bold font-mono text-emerald-400 pt-1">0%</p>
+            <span class="text-[10px] text-slate-400">黑卡 / 鑽石會員貢獻</span>
+          </div>
+          <div class="glass-panel rounded-2xl p-4 space-y-1">
+            <span class="text-[11px] text-slate-400 flex items-center gap-1.5"><i data-lucide="file-signature" class="w-3.5 h-3.5 text-purple-400"></i> 數位簽章完成率</span>
+            <p id="kpi-sig-rate" class="text-xl sm:text-2xl font-bold font-mono text-white pt-1">100%</p>
+            <span class="text-[10px] text-slate-400">無紙化安全稽核合規</span>
+          </div>
+        </div>
+
+        <!-- 時段銷售動能長條圖 -->
+        <div class="glass-panel rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-white">今日各時段銷售額分佈 (Hourly Sales Velocity)</h3>
+            <span class="text-[11px] font-mono text-champagne-400">UNIT: NT$ THOUSANDS</span>
+          </div>
+          <div id="analytics-hourly-bars" class="h-48 flex items-end justify-between gap-2 sm:gap-4 pt-4 px-2 border-b border-slate-800">
+            <!-- JS 動態生成柱狀圖 -->
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- 右側：雙螢幕並排展示模式專用 iPhone 外框 -->
+    <div id="preview-iphone-dock" class="hidden lg:w-[420px] xl:w-[440px] bg-obsidian-950 border-l border-slate-800/90 p-4 flex-col items-center justify-center shrink-0">
+      <div class="mb-2.5 px-3.5 py-1 rounded-full bg-obsidian-800 border border-champagne-400/30 text-[11px] text-champagne-200 font-medium flex items-center gap-2">
+        <i data-lucide="smartphone" class="w-3.5 h-3.5 text-champagne-400"></i>
+        <span>VIP 顧客面對面副螢幕 (iPhone 即時鏡像)</span>
+      </div>
+      <!-- 模擬鈦金屬 iPhone 機身 -->
+      <div class="w-full max-w-[385px] h-[750px] bg-black rounded-[3.2rem] p-2.5 border-[3px] border-slate-800 shadow-[0_25px_70px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden relative">
+        <div id="preview-customer-slot" class="flex-1 rounded-[2.5rem] overflow-hidden flex flex-col"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- =========================================================================
+       視圖 2：iPhone 獨立全螢幕 VIP 顧客顯示副螢幕
+       ========================================================================= -->
+  <div id="view-customer-standalone" class="hidden min-h-screen flex-col bg-obsidian-950">
+    <div id="standalone-customer-slot" class="flex-1 flex flex-col min-h-screen"></div>
+  </div>
+
+  <!-- =========================================================================
+       可複用模組：VIP 顧客顯示副螢幕核心模板 (4 大智慧狀態 + 觸控電子簽名板)
+       ========================================================================= -->
+  <template id="tpl-customer-display">
+    <div class="cust-root flex-1 flex flex-col bg-obsidian-950 text-white relative overflow-hidden select-none">
+
+      <!-- [手動連線覆蓋層]：無 room 參數時顯示 -->
+      <div class="cust-connect-gate hidden absolute inset-0 z-40 bg-obsidian-950/95 backdrop-blur-xl p-6 flex-col items-center justify-center text-center">
+        <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-champagne-300 to-champagne-500 text-obsidian-950 flex items-center justify-center shadow-xl shadow-champagne-400/20 mb-4">
+          <i data-lucide="qr-code" class="w-8 h-8"></i>
+        </div>
+        <h2 class="font-serif text-2xl font-bold text-white">連接旗艦收銀終端</h2>
+        <p class="text-xs text-slate-400 mt-1.5 max-w-xs leading-relaxed">
+          請使用 iPhone 相機掃描 iPad 上的 QR Code，或輸入平板顯示的 4 位數配對代碼。
+        </p>
+        <div class="w-full max-w-xs mt-6 space-y-3">
+          <div class="flex items-center bg-obsidian-900 border border-champagne-400/40 rounded-2xl px-4 py-3">
+            <span class="font-mono text-xs text-slate-400 mr-2">ROOM</span>
+            <input type="tel" maxlength="4" placeholder="8824"
+              class="cust-room-field w-full bg-transparent font-mono font-bold text-2xl tracking-[0.3em] text-champagne-300 focus:outline-none tabular-nums" />
+          </div>
+          <button onclick="connectCustomerFromGate(this)"
+            class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-champagne-300 to-champagne-500 text-obsidian-950 font-black text-sm shadow-lg active:scale-95 transition">
+            建立加密同步連線
+          </button>
+          <button onclick="backToLauncher()" class="text-xs text-slate-500 hover:text-slate-300 pt-2 block mx-auto">
+            返回角色選擇首頁
+          </button>
+        </div>
+      </div>
+
+      <!-- 1. 頂部奢華狀態列 + VIP 專屬歡迎橫幅 -->
+      <div class="bg-obsidian-950/90 backdrop-blur-md border-b border-slate-800/80 px-4 py-2.5 z-20 shrink-0">
+        <div class="flex items-center justify-between text-[11px]">
+          <div class="flex items-center gap-1.5">
+            <span class="font-serif font-bold tracking-widest text-champagne-300">AURELIA</span>
+            <span class="text-slate-600">·</span>
+            <span class="cust-clock font-mono text-slate-400 tabular-nums">11:14</span>
+          </div>
+          <!-- 即時連線延遲指示器 -->
+          <div onclick="reopenConnectGate()" class="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-obsidian-800 border border-slate-800 cursor-pointer">
+            <span class="cust-conn-dot w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+            <span class="cust-conn-text font-mono text-[10px] text-slate-300">連線中...</span>
+          </div>
+        </div>
+
+        <!-- VIP 專屬歡迎橫幅 (當 iPad 選擇 VIP 會員時動態滑出) -->
+        <div class="cust-vip-banner hidden mt-2 px-3 py-2 rounded-xl bg-gradient-to-r from-champagne-500/20 via-champagne-400/15 to-transparent border border-champagne-400/40 flex items-center justify-between animate-fade-up">
+          <div class="flex items-center gap-2">
+            <i data-lucide="crown" class="w-4 h-4 text-champagne-300 shrink-0"></i>
+            <div>
+              <p class="cust-vip-welcome text-xs font-bold text-champagne-200">尊榮黑卡貴賓 · 歡迎光臨</p>
+              <p class="cust-vip-perk text-[10px] text-slate-300">已為您自動套用專屬禮遇折扣</p>
+            </div>
+          </div>
+          <span class="cust-vip-badge text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-champagne-400 text-obsidian-950">VIP</span>
+        </div>
+      </div>
+
+      <!-- =====================================================================
+           狀態 A：待機精品數位看板輪播 (Idle Luxury Digital Signage)
+           ===================================================================== -->
+      <div class="cust-view-idle flex-1 flex flex-col relative overflow-hidden">
+        <!-- 動態海報舞台 (具 Ken Burns 緩慢縮放效果) -->
+        <div class="cust-signage-stage flex-1 relative overflow-hidden">
+          <!-- JS 動態渲染 -->
+        </div>
+
+        <!-- 底部進度條與匯率/會員禮遇跑馬燈 -->
+        <div class="bg-obsidian-950/95 border-t border-slate-800/90 z-20 shrink-0">
+          <div class="px-5 py-3 flex items-center justify-between">
+            <div>
+              <p class="text-[10px] font-mono tracking-[0.2em] text-champagne-400 uppercase">PRIVATE CLIENTELE</p>
+              <p class="text-xs font-bold text-white mt-0.5">請於櫃檯選購，本螢幕將即時呈現您的專屬禮遇明細</p>
+            </div>
+            <div class="cust-signage-dots flex items-center gap-1.5"></div>
+          </div>
+          <!-- 底部資訊跑馬燈 -->
+          <div class="bg-gradient-to-r from-champagne-500 via-champagne-400 to-champagne-500 text-obsidian-950 py-1.5 px-3 overflow-hidden flex items-center gap-2">
+            <span class="bg-obsidian-950 text-champagne-300 text-[9px] font-mono font-bold px-2 py-0.5 rounded shrink-0">PRIVILEGE</span>
+            <div class="overflow-hidden flex-1">
+              <div class="animate-ticker text-[11px] font-bold tracking-wide">
+                ✦ 黑卡會員全館典藏享 9 折禮遇與私人貴賓室免費香檳服務 ✦ 單筆滿 NT$ 50,000 享全球專人免運配送 ✦ 今日參考匯率：USD/TWD 32.15 · JPY/TWD 0.214 · EUR/TWD 34.80
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- =====================================================================
+           狀態 B：即時購物車明細與頂部精品橫幅 (Active Cart Mirror)
+           ===================================================================== -->
+      <div class="cust-view-cart hidden flex-1 flex-col bg-obsidian-900 overflow-hidden">
+        <!-- 頂部迷你精品廣告橫幅 -->
+        <div class="cust-mini-campaign px-4 py-3 bg-gradient-to-r from-obsidian-800 via-obsidian-850 to-obsidian-900 border-b border-champagne-400/20 flex items-center justify-between gap-3 shrink-0">
+          <div class="min-w-0">
+            <span class="text-[9px] font-mono tracking-widest text-champagne-400 uppercase block">AURELIA COLLECTION</span>
+            <p class="cust-mini-campaign-text text-xs font-bold text-white truncate mt-0.5">2026 瑞士日內瓦高級鐘錶展限量典藏系列抵台</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg bg-champagne-400/15 border border-champagne-400/30 text-[10px] font-bold text-champagne-300 shrink-0">尊榮鑑賞</span>
+        </div>
+
+        <!-- 明細清單標題 -->
+        <div class="px-4 py-2.5 bg-obsidian-950/60 border-b border-slate-800/80 flex items-center justify-between shrink-0">
+          <span class="text-xs font-bold text-slate-300">您的典藏選購明細</span>
+          <span class="cust-cart-badge text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-champagne-400/20 text-champagne-300 tabular-nums">0 項</span>
+        </div>
+
+        <!-- 商品明細捲動區 -->
+        <div class="cust-cart-list flex-1 overflow-y-auto luxury-scroll p-3.5 space-y-2.5">
+          <!-- JS 動態同步渲染 -->
+        </div>
+
+        <!-- 底部香檳金總金額面板 -->
+        <div class="p-4 bg-obsidian-950 border-t border-champagne-400/25 space-y-1.5 shrink-0 tabular-nums">
+          <div class="flex justify-between text-xs text-slate-400">
+            <span>商品小計</span>
+            <span class="cust-subtotal font-mono text-slate-200">NT$ 0</span>
+          </div>
+          <div class="cust-discount-row hidden flex justify-between text-xs text-champagne-400 font-bold">
+            <span class="cust-discount-name">VIP 專屬折抵</span>
+            <span class="cust-discount-amt font-mono">- NT$ 0</span>
+          </div>
+          <div class="flex justify-between text-[11px] text-slate-500">
+            <span>尊榮服務與稅額 (5%)</span>
+            <span class="cust-tax font-mono">NT$ 0</span>
+          </div>
+          <div class="pt-2 border-t border-slate-800 flex items-baseline justify-between">
+            <span class="text-sm font-bold text-white">應付總金額</span>
+            <span class="cust-grand-total text-3xl font-bold font-mono text-champagne-300 tracking-tight">NT$ 0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- =====================================================================
+           狀態 C：尊榮支付與互動式電子簽名板 (Payment & Interactive Signature)
+           ===================================================================== -->
+      <div class="cust-view-payment hidden flex-1 flex-col justify-between bg-gradient-to-b from-obsidian-900 via-obsidian-950 to-black p-4 sm:p-5 overflow-y-auto luxury-scroll">
+        <!-- 頂部付款方式與應付金額 -->
+        <div class="text-center space-y-1.5 pt-1">
+          <span class="cust-pay-pill inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-champagne-400/15 border border-champagne-400/35 text-champagne-300 text-[11px] font-bold">
+            <i data-lucide="credit-card" class="w-3.5 h-3.5"></i> 尊榮感應刷卡
+          </span>
+          <h2 class="cust-pay-heading text-xl font-bold text-white">請感應您的黑卡或行動裝置</h2>
+          <div class="pt-1">
+            <span class="text-[11px] text-slate-400 block">本次結帳應付總額</span>
+            <span class="cust-pay-total text-3xl font-bold font-mono text-champagne-300 tabular-nums">NT$ 0</span>
+          </div>
+        </div>
+
+        <!-- 中央動態視覺區：NFC 感應動畫 OR 行動支付 QR Code -->
+        <div class="my-2 flex flex-col items-center justify-center">
+          <!-- NFC 感應動畫 -->
+          <div class="cust-nfc-visual py-3 flex flex-col items-center">
+            <div class="relative w-24 h-24 flex items-center justify-center">
+              <div class="absolute inset-0 rounded-full bg-champagne-400/25 animate-gold-ring"></div>
+              <div class="w-18 h-18 p-4 rounded-full bg-gradient-to-br from-champagne-300 to-champagne-500 text-obsidian-950 flex items-center justify-center shadow-xl shadow-champagne-400/30">
+                <i data-lucide="wifi" class="w-9 h-9 rotate-90 stroke-[2.5]"></i>
+              </div>
+            </div>
+            <p class="mt-2.5 text-xs font-medium text-champagne-200">支援 Apple Pay · Google Pay · 尊榮黑卡感應</p>
+          </div>
+
+          <!-- 行動支付 QR Code -->
+          <div class="cust-qr-visual hidden bg-white p-3.5 rounded-2xl border-2 border-champagne-400 shadow-xl">
+            <svg class="w-36 h-36 text-obsidian-950" viewBox="0 0 100 100" fill="currentColor">
+              <path d="M10,10 h26 v26 h-26 z M15,15 v16 h16 v-16 z M19,19 h8 v8 h-8 z"/>
+              <path d="M64,10 h26 v26 h-26 z M69,15 v16 h16 v-16 z M73,19 h8 v8 h-8 z"/>
+              <path d="M10,64 h26 v26 h-26 z M15,69 v16 h16 v-16 z M19,73 h8 v8 h-8 z"/>
+              <rect x="42" y="10" width="5" height="5"/><rect x="52" y="10" width="5" height="10"/>
+              <rect x="42" y="22" width="10" height="5"/><rect x="47" y="32" width="10" height="5"/>
+              <rect x="10" y="42" width="10" height="5"/><rect x="26" y="42" width="5" height="10"/>
+              <rect x="38" y="42" width="8" height="8"/><rect x="52" y="42" width="12" height="5"/>
+              <rect x="70" y="42" width="10" height="5"/><rect x="85" y="42" width="5" height="15"/>
+              <rect x="15" y="52" width="5" height="6"/><rect x="42" y="55" width="5" height="12"/>
+              <rect x="55" y="52" width="10" height="10"/><rect x="72" y="55" width="8" height="8"/>
+              <rect x="42" y="72" width="12" height="5"/><rect x="60" y="68" width="6" height="12"/>
+              <rect x="72" y="72" width="18" height="6"/><rect x="45" y="83" width="15" height="7"/>
+            </svg>
+          </div>
+        </div>
+
+        <!-- 互動式電子簽名板 (當平板開啟「需要顧客電子簽名」時顯示，筆跡即時回傳 iPad) -->
+        <div class="cust-signature-section hidden w-full space-y-2 animate-fade-up">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-xs font-bold text-champagne-300 flex items-center gap-1.5">
+              <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i> 請於下方香檳金框線內簽名確認
+            </span>
+            <button onclick="clearCustomerSignature()"
+              class="text-[11px] font-bold text-slate-300 hover:text-white bg-obsidian-800 border border-slate-700 px-2.5 py-1 rounded-lg active:scale-95 transition">
+              清除重簽
+            </button>
+          </div>
+          <div class="relative w-full h-40 rounded-2xl bg-obsidian-900/90 border-2 border-champagne-400/70 overflow-hidden shadow-inner">
+            <canvas class="cust-sig-canvas w-full h-full touch-none cursor-crosshair"></canvas>
+            <div class="pointer-events-none absolute bottom-2 right-3 text-[10px] font-mono text-champagne-400/50">
+              AURELIA DIGITAL SIGNATURE
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- =====================================================================
+           狀態 D：結帳完成與專屬取件編號 (Thank You & Digital Receipt)
+           ===================================================================== -->
+      <div class="cust-view-complete hidden flex-1 flex-col items-center justify-between bg-gradient-to-b from-obsidian-900 via-obsidian-950 to-black p-6 text-center">
+        <div class="pt-6 space-y-2.5">
+          <div class="w-16 h-16 rounded-full bg-gradient-to-br from-champagne-300 to-champagne-500 text-obsidian-950 mx-auto flex items-center justify-center shadow-2xl shadow-champagne-400/30">
+            <i data-lucide="check" class="w-9 h-9 stroke-[3]"></i>
+          </div>
+          <h2 class="font-serif text-2xl sm:text-3xl font-bold text-white pt-1">交易完成 · 誠摯感謝</h2>
+          <p class="text-xs text-slate-400">您的專屬禮賓人員正在為您準備典藏商品與包裝</p>
+        </div>
+
+        <!-- 專屬取件編號卡片 -->
+        <div class="w-full gold-border-gradient rounded-3xl p-6 space-y-2.5 gold-glow">
+          <span class="text-[11px] font-mono tracking-[0.25em] text-champagne-400 uppercase">EXCLUSIVE PICKUP CODE</span>
+          <div class="cust-pickup-code text-5xl font-bold font-mono text-white tracking-wider py-1 tabular-nums">
+            #VIP-801
+          </div>
+          <div class="pt-2.5 border-t border-slate-800 flex items-center justify-between text-xs px-2">
+            <span class="text-slate-400">結帳方式</span>
+            <span class="cust-done-method font-bold text-champagne-200">尊榮感應刷卡</span>
+          </div>
+          <div class="cust-done-change-row hidden flex items-center justify-between text-xs px-2 pt-1">
+            <span class="text-slate-400">現金找零金額</span>
+            <span class="cust-done-change font-mono font-bold text-base text-emerald-400 tabular-nums">NT$ 0</span>
+          </div>
+        </div>
+
+        <!-- 6 秒自動返回進度條 -->
+        <div class="w-full space-y-2 pb-2">
+          <p class="text-[11px] text-slate-400">
+            <span class="cust-auto-sec font-mono font-bold text-champagne-300">6</span> 秒後自動返回精品數位看板
+          </p>
+          <div class="w-full h-1.5 bg-obsidian-800 rounded-full overflow-hidden">
+            <div class="cust-auto-bar h-full bg-gradient-to-r from-champagne-300 to-champagne-500 transition-all duration-1000 ease-linear" style="width: 100%"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </template>
+
+  <!-- =========================================================================
+       彈窗 1：配對顧客手機 (QR Code + 4 位數代碼)
+       ========================================================================= -->
+  <div id="modal-pairing" class="hidden fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4">
+    <div class="gold-border-gradient rounded-3xl max-w-md w-full overflow-hidden shadow-2xl animate-fade-up">
+      <div class="px-6 py-4 bg-obsidian-950 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="qr-code" class="w-5 h-5 text-champagne-400"></i>
+          <h3 class="font-bold text-base text-white">配對 VIP 顧客手機副螢幕</h3>
+        </div>
+        <button onclick="closeModal('modal-pairing')" class="w-8 h-8 rounded-full hover:bg-obsidian-800 flex items-center justify-center text-slate-400">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-6 text-center space-y-5">
+        <p class="text-xs text-slate-300 leading-relaxed">
+          請使用櫃檯副螢幕 <strong>iPhone 相機</strong>直接掃描下方 QR Code，網頁將自動開啟並完成加密同步配對。
+        </p>
+
+        <div class="bg-white p-4 rounded-2xl inline-block shadow-2xl border-2 border-champagne-400">
+          <div id="pairing-qr-box" class="w-[200px] h-[200px] flex items-center justify-center"></div>
+        </div>
+
+        <div class="bg-obsidian-950 border border-slate-800 rounded-2xl p-3.5">
+          <span class="text-[11px] text-slate-400 block">或於手機端手動輸入 4 位數櫃檯代碼</span>
+          <span id="pairing-code-label" class="text-3xl font-bold font-mono tracking-[0.25em] text-champagne-300 mt-1 block tabular-nums">
+            ----
+          </span>
+        </div>
+
+        <div class="flex gap-2.5">
+          <button onclick="copyDirectCustomerUrl()"
+            class="flex-1 py-2.5 px-4 rounded-xl bg-obsidian-800 hover:bg-obsidian-700 border border-slate-700 text-xs font-bold text-slate-200 flex items-center justify-center gap-2 transition">
+            <i data-lucide="copy" class="w-3.5 h-3.5 text-champagne-400"></i>
+            <span>複製直連網址</span>
+          </button>
+          <button onclick="closeModal('modal-pairing')"
+            class="py-2.5 px-6 rounded-xl bg-champagne-400 hover:bg-champagne-300 text-obsidian-950 text-xs font-black transition">
+            完成
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       彈窗 2：尊榮結帳與即時電子簽名核驗彈窗 (Executive Checkout Modal)
+       ========================================================================= -->
+  <div id="modal-checkout" class="hidden fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4">
+    <div class="gold-border-gradient rounded-3xl max-w-xl w-full overflow-hidden shadow-2xl animate-fade-up">
+      <div class="px-6 py-4 bg-obsidian-950 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-base text-white">尊榮收款與簽章核驗 (Executive Checkout)</h3>
+          <p class="text-[11px] text-slate-400">支付介面與簽名板將即時同步推播至 VIP 顧客手機</p>
+        </div>
+        <button onclick="closeCheckoutModal()" class="w-8 h-8 rounded-full hover:bg-obsidian-800 flex items-center justify-center text-slate-400">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-5 sm:p-6 space-y-4 max-h-[82vh] overflow-y-auto luxury-scroll">
+        <!-- 應收總額欄 -->
+        <div class="bg-obsidian-950 border border-champagne-400/30 rounded-2xl p-4 flex items-center justify-between tabular-nums">
+          <div>
+            <span class="text-xs text-slate-400 block">本次結帳應收總金額</span>
+            <span id="checkout-vip-tag" class="text-[11px] font-bold text-champagne-400">一般貴賓禮遇</span>
+          </div>
+          <span id="checkout-total-display" class="text-3xl font-bold font-mono text-champagne-300">NT$ 0</span>
+        </div>
+
+        <!-- 三大支付方式選擇 -->
+        <div class="grid grid-cols-3 gap-2.5">
+          <button onclick="selectCheckoutMethod('card')" id="pay-opt-card"
+            class="py-3 px-2 rounded-2xl border-2 border-champagne-400 bg-champagne-400/15 text-champagne-200 flex flex-col items-center gap-1.5 transition">
+            <i data-lucide="credit-card" class="w-5 h-5 text-champagne-400"></i>
+            <span class="text-xs font-bold">感應刷卡 / 黑卡</span>
+          </button>
+          <button onclick="selectCheckoutMethod('mobile')" id="pay-opt-mobile"
+            class="py-3 px-2 rounded-2xl border border-slate-700 bg-obsidian-800 text-slate-300 hover:border-slate-500 flex flex-col items-center gap-1.5 transition">
+            <i data-lucide="qr-code" class="w-5 h-5 text-emerald-400"></i>
+            <span class="text-xs font-bold">LINE Pay / 街口</span>
+          </button>
+          <button onclick="selectCheckoutMethod('cash')" id="pay-opt-cash"
+            class="py-3 px-2 rounded-2xl border border-slate-700 bg-obsidian-800 text-slate-300 hover:border-slate-500 flex flex-col items-center gap-1.5 transition">
+            <i data-lucide="banknote" class="w-5 h-5 text-sky-400"></i>
+            <span class="text-xs font-bold">現金收付</span>
+          </button>
+        </div>
+
+        <!-- 現金找零計算面板 (僅選現金時顯示) -->
+        <div id="checkout-cash-box" class="hidden bg-obsidian-950 border border-slate-800 rounded-2xl p-4 space-y-3 tabular-nums">
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-slate-400">快速收現面額：</span>
+            <button onclick="resetCashTender()" class="text-xs text-rose-400 hover:underline">清除歸零</button>
+          </div>
+          <div class="grid grid-cols-4 gap-2">
+            <button onclick="addCashTender(1000)" class="py-2 rounded-xl bg-obsidian-800 border border-slate-700 hover:border-champagne-400 font-mono font-bold text-xs text-white">+$1,000</button>
+            <button onclick="addCashTender(5000)" class="py-2 rounded-xl bg-obsidian-800 border border-slate-700 hover:border-champagne-400 font-mono font-bold text-xs text-white">+$5,000</button>
+            <button onclick="addCashTender(10000)" class="py-2 rounded-xl bg-obsidian-800 border border-slate-700 hover:border-champagne-400 font-mono font-bold text-xs text-white">+$10,000</button>
+            <button onclick="setExactCashTender()" class="py-2 rounded-xl bg-champagne-400 text-obsidian-950 font-bold text-xs">剛好免找</button>
+          </div>
+          <div class="pt-2 border-t border-slate-800 flex items-center justify-between text-xs">
+            <div>
+              <span class="text-slate-500 block">實收現金</span>
+              <span id="checkout-cash-in" class="text-lg font-bold font-mono text-white">NT$ 0</span>
+            </div>
+            <div class="text-right">
+              <span class="text-slate-500 block">應找零金額</span>
+              <span id="checkout-cash-out" class="text-xl font-bold font-mono text-emerald-400">NT$ 0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 核心高階功能：開啟顧客副螢幕即時電子簽名開關 -->
+        <div class="bg-obsidian-950 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-champagne-400/15 border border-champagne-400/30 flex items-center justify-center text-champagne-300">
+                <i data-lucide="pen-tool" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <p class="text-xs font-bold text-white">需要顧客於副螢幕電子簽名</p>
+                <p class="text-[11px] text-slate-400">啟用後，顧客手機簽名筆跡將即時回傳顯示於下方</p>
+              </div>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" id="toggle-require-sig" onchange="toggleSignatureRequirement(this.checked)" class="sr-only peer" checked>
+              <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-champagne-400"></div>
+            </label>
+          </div>
+
+          <!-- iPad 端即時監看顧客簽名預覽區 -->
+          <div id="pos-sig-preview-wrapper" class="space-y-1.5">
+            <div class="flex items-center justify-between text-[11px]">
+              <span id="pos-sig-status-text" class="text-champagne-400 flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-champagne-400 animate-ping"></span>
+                <span>等待顧客於 iPhone 副螢幕簽署...</span>
+              </span>
+              <button onclick="clearRemoteSignature()" class="text-slate-400 hover:text-white underline">清除顧客簽名</button>
+            </div>
+            <div class="w-full h-32 rounded-xl bg-obsidian-900 border border-dashed border-champagne-400/40 relative overflow-hidden">
+              <canvas id="pos-sig-mirror-canvas" class="w-full h-full"></canvas>
+              <span class="absolute bottom-2 right-3 text-[10px] font-mono text-slate-600 pointer-events-none">LIVE SIGNATURE MIRROR</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 確認完成結帳按鈕 -->
+        <button onclick="completeExecutiveOrder()"
+          class="w-full py-4 rounded-2xl bg-gradient-to-r from-champagne-300 via-champagne-400 to-champagne-500 hover:brightness-110 text-obsidian-950 font-black text-sm shadow-xl shadow-champagne-400/25 flex items-center justify-center gap-2 transition active:scale-[0.98]">
+          <i data-lucide="check-circle-2" class="w-5 h-5 stroke-[2.5]"></i>
+          <span>確認完成收款並簽發取件編號</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 輕量系統通知 Toast -->
+  <div id="luxury-toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-obsidian-800 text-champagne-200 border border-champagne-400/40 px-4 py-2.5 rounded-2xl shadow-2xl text-xs font-bold flex items-center gap-2 opacity-0 pointer-events-none transition-all duration-300">
+    <i data-lucide="sparkles" class="w-4 h-4 text-champagne-400"></i>
+    <span id="luxury-toast-msg">系統通知</span>
+  </div>
+
+  <!-- =========================================================================
+       核心 JavaScript 引擎：典藏商品庫、PeerJS 跨裝置雙向同步與即時簽名串流
+       ========================================================================= -->
+  <script>
+    // -------------------------------------------------------------------------
+    // 1. 頂級典藏商品資料庫 (精品腕錶 / 高級訂製 / 私人餐飲 / 尊榮體驗)
+    // -------------------------------------------------------------------------
+    const LUXURY_CATALOG = [
+      { id: 'w1', sku: 'AUR-W01', name: '日內瓦陀飛輪玫瑰金腕錶', price: 680000, cat: 'watches', stock: '全球限量 3 枚', icon: 'watch', grad: 'from-amber-500/25 to-yellow-700/10' },
+      { id: 'w2', sku: 'AUR-W02', name: '深海潛航鈦金屬自動上鍊腕錶', price: 325000, cat: 'watches', stock: '旗艦店現貨', icon: 'clock', grad: 'from-sky-500/20 to-slate-800/30' },
+      { id: 'w3', sku: 'AUR-W03', name: '月相盈虧鉑金典藏系列', price: 540000, cat: 'watches', stock: 'VIP 優先保留', icon: 'moon', grad: 'from-indigo-500/25 to-purple-900/20' },
+      { id: 'c1', sku: 'AUR-C01', name: '義大利喀什米爾雙排釦大衣', price: 148000, cat: 'couture', stock: '米蘭工坊手縫', icon: 'shirt', grad: 'from-stone-500/25 to-neutral-800/30' },
+      { id: 'c2', sku: 'AUR-C02', name: '珍稀鱷魚皮手工縫製公事包', price: 295000, cat: 'couture', stock: '附鑑定證書', icon: 'briefcase', grad: 'from-amber-700/25 to-stone-900/30' },
+      { id: 'c3', sku: 'AUR-C03', name: '18K 白金鑽石袖釦禮盒', price: 86000, cat: 'couture', stock: '現貨供應', icon: 'gem', grad: 'from-cyan-500/20 to-slate-800/30' },
+      { id: 'd1', sku: 'AUR-D01', name: '1982 波爾多一級莊園典藏紅酒', price: 128000, cat: 'dining', stock: '恆溫酒窖直送', icon: 'wine', grad: 'from-rose-700/30 to-red-950/30' },
+      { id: 'd2', sku: 'AUR-D02', name: '白松露與日本 A5 宮崎和牛饗宴', price: 24000, cat: 'dining', stock: '私人主廚桌邊服務', icon: 'utensils', grad: 'from-orange-600/25 to-amber-950/30' },
+      { id: 'd3', sku: 'AUR-D03', name: '伊朗皇家奧賽嘉魚子醬香檳組', price: 38000, cat: 'dining', stock: '含 Dom Pérignon', icon: 'sparkles', grad: 'from-yellow-500/25 to-amber-900/20' },
+      { id: 'e1', sku: 'AUR-E01', name: '私人遊艇維多利亞港夕陽包船', price: 185000, cat: 'experience', stock: '含專屬管家團隊', icon: 'anchor', grad: 'from-teal-500/20 to-emerald-950/30' },
+      { id: 'e2', sku: 'AUR-E02', name: '瑞士阿爾卑斯私人直升機滑雪行程', price: 420000, cat: 'experience', stock: '季節尊榮預訂', icon: 'compass', grad: 'from-blue-500/20 to-indigo-950/30' },
+      { id: 'e3', sku: 'AUR-E03', name: 'VVIP 私人藝術品拍賣會鑑賞席', price: 95000, cat: 'experience', stock: '僅餘 2 席', icon: 'award', grad: 'from-purple-500/20 to-fuchsia-950/20' }
+    ];
+
+    const CATALOG_CATEGORIES = [
+      { id: 'all', label: '全部典藏' },
+      { id: 'watches', label: '精品腕錶' },
+      { id: 'couture', label: '高級訂製' },
+      { id: 'dining', label: '私人餐飲' },
+      { id: 'experience', label: '尊榮體驗' }
+    ];
+
+    // VIP 會員等級設定
+    const VIP_PROFILES = {
+      walkin: { id: 'walkin', name: '一般貴賓', title: 'WALK-IN', discountRate: 0, badge: 'GUEST', welcome: '', perk: '' },
+      black: { id: 'black', name: '陳冠宇 先生', title: '黑卡頂級會員', discountRate: 0.10, badge: 'BLACK CARD', welcome: '尊榮黑卡貴賓 · 陳冠宇 先生', perk: '全館典藏享 9 折禮遇與私人禮賓服務' },
+      diamond: { id: 'diamond', name: '林雅筑 女士', title: '鑽石會員', discountRate: 0.05, badge: 'DIAMOND', welcome: '尊榮鑽石貴賓 · 林雅筑 女士', perk: '全館典藏享 95 折禮遇與優先鑑賞權' },
+      chairman: { id: 'chairman', name: '張承翰 董事長', title: '私人會所創始董事', discountRate: 0.15, badge: 'FOUNDER', welcome: '創始董事貴賓 · 張承翰 董事長', perk: '最高規格 85 折董事禮遇與專屬包廂' }
+    };
+
+    // 顧客副螢幕待機精品數位看板輪播
+    const LUXURY_CAMPAIGNS = [
+      {
+        eyebrow: 'GENÈVE HAUTE HORLOGERIE · 2026',
+        headline: '時間的藝術\n日內瓦陀飛輪限量巡展',
+        subtext: '全手工雕花機芯與 18K 玫瑰金錶殼，誠邀黑卡與鑽石會員預約私人鑑賞室。',
+        gradient: 'from-amber-900/60 via-obsidian-900 to-obsidian-950',
+        icon: 'watch'
+      },
+      {
+        eyebrow: 'PRIVATE CELLAR · VINTAGE COLLECTION',
+        headline: '波爾多傳奇年份\n私人恆溫酒窖臻選',
+        subtext: '由首席侍酒師親自為您搭配 A5 和牛與白松露晚宴，締造無與倫比的味蕾記憶。',
+        gradient: 'from-rose-950/70 via-obsidian-900 to-obsidian-950',
+        icon: 'wine'
+      },
+      {
+        eyebrow: 'BESPOKE ATELIER · MILANO',
+        headline: '義式頂級量身訂製\n秋冬私人沙龍預約中',
+        subtext: '嚴選蘇格蘭與義大利珍稀面料，由首席裁縫大師為您打造專屬剪裁。',
+        gradient: 'from-slate-800/80 via-obsidian-900 to-obsidian-950',
+        icon: 'gem'
+      }
+    ];
+
+    // -------------------------------------------------------------------------
+    // 2. 全域狀態與雙向即時通訊架構 (PeerJS + STUN + BroadcastChannel)
+    // -------------------------------------------------------------------------
+    const PEER_NS = 'aurelia-ent-pos-';
+    const BC_NAME = 'aurelia_dual_screen_channel_v1';
+    const localChannel = ('BroadcastChannel' in window) ? new BroadcastChannel(BC_NAME) : null;
+
+    let appMode = 'launcher'; // 'launcher' | 'pos' | 'customer' | 'preview'
+    let roomCode = '';
+    let peer = null;
+    let clientConns = [];     // 平板端保存的所有已連線顧客手機
+    let hostConn = null;      // 手機端保存連往平板的連線
+    let pingTimer = null;
+    let reconnectTimer = null;
+    let currentLatencyMs = null;
+
+    let selectedCat = 'all';
+    let campaignIndex = 0;
+    let campaignTimer = null;
+    let completeCountdownTimer = null;
+    let cashTendered = 0;
+
+    // 同步核心資料狀態
+    let state = {
+      vipId: 'walkin',
+      cart: [],                 // [{ id, sku, name, price, qty }]
+      payMethod: 'card',        // 'card' | 'mobile' | 'cash'
+      requireSignature: true,   // 是否需要顧客於副螢幕電子簽名
+      hasSigned: false,         // 顧客是否已落筆簽名
+      screenState: 'idle',      // 'idle' | 'cart' | 'payment' | 'complete'
+      lastOrder: null,          // { pickupNo, total, change, methodLabel, vipName, time, items, sigDataUrl }
+      orderSeq: 801,
+      orderHistory: [],
+      hourlySales: [120, 240, 180, 460, 680, 520, 890, 740] // 單位：千元 (預設旗艦店基準波段)
+    };
+
+    // -------------------------------------------------------------------------
+    // 3. 初始化與網址參數分流
+    // -------------------------------------------------------------------------
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      document.getElementById('launcher-host-info').textContent =
+        window.location.protocol === 'file:' ? 'LOCAL FILE MODE' : window.location.host;
+
+      const params = new URLSearchParams(window.location.search);
+      const modeParam = params.get('mode');
+      const roomParam = params.get('room');
+
+      if (modeParam === 'pos') {
+        launchMode('pos', roomParam);
+      } else if (modeParam === 'customer') {
+        launchMode('customer', roomParam);
+      } else if (modeParam === 'preview') {
+        launchMode('preview');
+      } else {
+        showLauncherView();
+      }
+
+      // 監聽同裝置跨分頁 BroadcastChannel 同步
+      if (localChannel) {
+        localChannel.onmessage = (ev) => {
+          const msg = ev.data;
+          if (!msg) return;
+          if (msg.type === 'SYNC_STATE' && appMode === 'customer') {
+            state = msg.state;
+            renderCustomerDisplay();
+          } else if (msg.type === 'SIG_STROKE' && (appMode === 'pos' || appMode === 'preview')) {
+            drawSignatureStrokeOnPosMirror(msg.stroke);
+          } else if (msg.type === 'SIG_CLEAR' && (appMode === 'pos' || appMode === 'preview')) {
+            clearPosSignatureMirrorCanvas();
+          }
+        };
+      }
+
+      updateClocks();
+      setInterval(updateClocks, 10000);
+    });
+
+    function showLauncherView() {
+      appMode = 'launcher';
+      document.getElementById('view-launcher').classList.remove('hidden');
+      document.getElementById('view-launcher').classList.add('flex');
+      document.getElementById('view-pos-workspace').classList.add('hidden');
+      document.getElementById('view-customer-standalone').classList.add('hidden');
+      lucide.createIcons();
+    }
+
+    function backToLauncher() {
+      if (peer) { peer.destroy(); peer = null; }
+      if (pingTimer) clearInterval(pingTimer);
+      if (reconnectTimer) clearInterval(reconnectTimer);
+      window.history.replaceState({}, '', window.location.pathname);
+      showLauncherView();
+    }
+
+    function launchCustomerWithInput() {
+      const code = document.getElementById('launcher-room-input').value.trim();
+      if (!/^\d{4}$/.test(code)) {
+        showToast('請輸入正確的 4 位數櫃檯配對代碼');
+        return;
+      }
+      launchMode('customer', code);
+    }
+
+    function launchMode(mode, presetRoom = null) {
+      appMode = mode;
+      document.getElementById('view-launcher').classList.add('hidden');
+      document.getElementById('view-launcher').classList.remove('flex');
+
+      if (mode === 'pos' || mode === 'preview') {
+        document.getElementById('view-pos-workspace').classList.remove('hidden');
+        document.getElementById('view-pos-workspace').classList.add('flex');
+        document.getElementById('view-customer-standalone').classList.add('hidden');
+
+        const previewDock = document.getElementById('preview-iphone-dock');
+        if (mode === 'preview') {
+          previewDock.classList.remove('hidden');
+          previewDock.classList.add('flex');
+          mountCustomerTemplate('preview-customer-slot');
+          updateCustomerConnBadges('connected', '1ms · 本機即時鏡像');
+        } else {
+          previewDock.classList.add('hidden');
+          previewDock.classList.remove('flex');
+        }
+
+        roomCode = (presetRoom && /^\d{4}$/.test(presetRoom))
+          ? presetRoom
+          : String(Math.floor(1000 + Math.random() * 9000));
+
+        document.getElementById('pos-room-display').textContent = `ROOM: ${roomCode}`;
+        renderCategoryPills();
+        renderCatalog();
+        initPosHostPeer(roomCode);
+        syncAndRenderAll();
+
+      } else if (mode === 'customer') {
+        document.getElementById('view-pos-workspace').classList.add('hidden');
+        document.getElementById('view-customer-standalone').classList.remove('hidden');
+        document.getElementById('view-customer-standalone').classList.add('flex');
+
+        mountCustomerTemplate('standalone-customer-slot');
+        renderCustomerDisplay();
+
+        if (presetRoom && /^\d{4}$/.test(presetRoom)) {
+          roomCode = presetRoom;
+          hideCustomerGate();
+          initCustomerClientPeer(roomCode);
+        } else {
+          showCustomerGate();
+        }
+      }
+
+      startCampaignLoop();
+      lucide.createIcons();
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. PeerJS 跨裝置即時同步與 Ping 延遲偵測 (含 STUN 穿透)
+    // -------------------------------------------------------------------------
+    const PEER_CONFIG = {
+      debug: 1,
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' }
+        ]
+      }
+    };
+
+    function initPosHostPeer(code) {
+      if (typeof Peer === 'undefined') return;
+      if (peer) peer.destroy();
+
+      updatePosConnPill('waiting', '建立加密頻道中...');
+      peer = new Peer(PEER_NS + code, PEER_CONFIG);
+
+      peer.on('open', () => {
+        updatePosConnPill('waiting', `未配對 · 代碼 ${code}`);
+      });
+
+      peer.on('connection', (conn) => {
+        clientConns.push(conn);
+        updatePosConnPill('connected', '已連線 · 計算延遲...');
+        showToast('VIP 顧客手機副螢幕已加密連線！');
+
+        conn.on('open', () => {
+          conn.send({ type: 'SYNC_STATE', state });
+          startLatencyPingLoop();
+        });
+
+        conn.on('data', (data) => {
+          if (!data) return;
+          if (data.type === 'PONG' && data.ts) {
+            const rtt = Math.max(1, Math.round((performance.now() - data.ts) / 2));
+            currentLatencyMs = rtt;
+            updatePosConnPill('connected', `已連線 · ${rtt}ms`);
+          } else if (data.type === 'SIG_STROKE') {
+            state.hasSigned = true;
+            drawSignatureStrokeOnPosMirror(data.stroke);
+          } else if (data.type === 'SIG_CLEAR') {
+            state.hasSigned = false;
+            clearPosSignatureMirrorCanvas();
+          }
+        });
+
+        conn.on('close', () => {
+          clientConns = clientConns.filter(c => c !== conn);
+          if (clientConns.length === 0) {
+            if (pingTimer) clearInterval(pingTimer);
+            updatePosConnPill('waiting', `未配對 · 代碼 ${code}`);
+          }
+        });
+      });
+
+      peer.on('error', (err) => {
+        if (err.type === 'unavailable-id') {
+          roomCode = String(Math.floor(1000 + Math.random() * 9000));
+          document.getElementById('pos-room-display').textContent = `ROOM: ${roomCode}`;
+          initPosHostPeer(roomCode);
+        } else {
+          updatePosConnPill('error', '信令重連中...');
+        }
+      });
+    }
+
+    function startLatencyPingLoop() {
+      if (pingTimer) clearInterval(pingTimer);
+      pingTimer = setInterval(() => {
+        clientConns.forEach(c => {
+          if (c && c.open) {
+            c.send({ type: 'PING', ts: performance.now(), rtt: currentLatencyMs });
+          }
+        });
+      }, 2500);
+    }
+
+    function updatePosConnPill(status, text) {
+      const dot = document.getElementById('pos-conn-dot');
+      const label = document.getElementById('pos-conn-label');
+      label.textContent = text;
+      if (status === 'connected') {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] animate-pulse';
+        label.className = 'font-mono text-[11px] font-bold text-emerald-400';
+      } else if (status === 'waiting') {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+        label.className = 'font-mono text-[11px] text-slate-300';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+        label.className = 'font-mono text-[11px] text-rose-400';
+      }
+    }
+
+    // 手機顧客端連線邏輯
+    function initCustomerClientPeer(targetCode) {
+      if (typeof Peer === 'undefined') return;
+      if (reconnectTimer) clearInterval(reconnectTimer);
+      if (peer) peer.destroy();
+
+      updateCustomerConnBadges('connecting', `連線 ${targetCode}...`);
+      peer = new Peer(PEER_CONFIG);
+
+      peer.on('open', () => {
+        connectToPosHost(targetCode);
+      });
+
+      peer.on('error', () => {
+        updateCustomerConnBadges('error', `重連 ${targetCode}...`);
+        scheduleCustomerReconnect(targetCode);
+      });
+    }
+
+    function connectToPosHost(targetCode) {
+      if (!peer || peer.destroyed) return;
+      hostConn = peer.connect(PEER_NS + targetCode, { reliable: true });
+
+      hostConn.on('open', () => {
+        if (reconnectTimer) clearInterval(reconnectTimer);
+        updateCustomerConnBadges('connected', '12ms · 加密連線中');
+        showToast(`已成功連線至旗艦收銀終端 (${targetCode})`);
+      });
+
+      hostConn.on('data', (data) => {
+        if (!data) return;
+        if (data.type === 'SYNC_STATE' && data.state) {
+          state = data.state;
+          renderCustomerDisplay();
+        } else if (data.type === 'PING') {
+          if (hostConn && hostConn.open) {
+            hostConn.send({ type: 'PONG', ts: data.ts });
+          }
+          if (data.rtt) {
+            updateCustomerConnBadges('connected', `${data.rtt}ms · 加密連線中`);
+          }
+        } else if (data.type === 'REMOTE_CLEAR_SIG') {
+          clearCustomerSignature(false);
+        }
+      });
+
+      hostConn.on('close', () => {
+        updateCustomerConnBadges('error', '連線中斷 · 重連中');
+        scheduleCustomerReconnect(targetCode);
+      });
+    }
+
+    function scheduleCustomerReconnect(targetCode) {
+      if (reconnectTimer) clearInterval(reconnectTimer);
+      reconnectTimer = setInterval(() => {
+        if (!hostConn || !hostConn.open) {
+          connectToPosHost(targetCode);
+        } else {
+          clearInterval(reconnectTimer);
+        }
+      }, 3000);
+    }
+
+    function updateCustomerConnBadges(status, text) {
+      document.querySelectorAll('.cust-conn-dot').forEach(dot => {
+        if (status === 'connected') dot.className = 'cust-conn-dot w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]';
+        else if (status === 'connecting') dot.className = 'cust-conn-dot w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping';
+        else dot.className = 'cust-conn-dot w-1.5 h-1.5 rounded-full bg-rose-500';
+      });
+      document.querySelectorAll('.cust-conn-text').forEach(el => el.textContent = text);
+    }
+
+    function broadcastState() {
+      clientConns.forEach(c => {
+        if (c && c.open) c.send({ type: 'SYNC_STATE', state });
+      });
+      if (localChannel) {
+        localChannel.postMessage({ type: 'SYNC_STATE', state });
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. 配對 QR Code 彈窗
+    // -------------------------------------------------------------------------
+    function getCustomerDirectLink() {
+      return `${window.location.origin}${window.location.pathname}?mode=customer&room=${roomCode}`;
+    }
+
+    function openPairingModal() {
+      document.getElementById('pairing-code-label').textContent = roomCode;
+      const box = document.getElementById('pairing-qr-box');
+      box.innerHTML = '';
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(box, {
+          text: getCustomerDirectLink(),
+          width: 196,
+          height: 196,
+          colorDark: '#090A0F',
+          colorLight: '#FFFFFF',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      }
+      document.getElementById('modal-pairing').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function copyDirectCustomerUrl() {
+      const inp = document.createElement('input');
+      inp.value = getCustomerDirectLink();
+      document.body.appendChild(inp);
+      inp.select();
+      document.execCommand('copy');
+      document.body.removeChild(inp);
+      showToast('已複製 VIP 顧客副螢幕專屬直連網址！');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. 平板端商品目錄、VIP 禮遇與金額計算
+    // -------------------------------------------------------------------------
+    function formatNTD(amount) {
+      return 'NT$ ' + Math.round(amount).toLocaleString('zh-TW');
+    }
+
+    function calculateFinancials() {
+      const subtotal = state.cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+      const vip = VIP_PROFILES[state.vipId] || VIP_PROFILES.walkin;
+      const discount = Math.round(subtotal * vip.discountRate);
+      const afterDiscount = Math.max(0, subtotal - discount);
+      const tax = Math.round(afterDiscount * 0.05);
+      const grandTotal = afterDiscount + tax;
+
+      return { subtotal, vip, discount, tax, grandTotal };
+    }
+
+    function syncAndRenderAll() {
+      if (state.screenState !== 'complete') {
+        if (state.cart.length === 0) {
+          state.screenState = 'idle';
+        } else if (document.getElementById('modal-checkout') && !document.getElementById('modal-checkout').classList.contains('hidden')) {
+          state.screenState = 'payment';
+        } else {
+          state.screenState = 'cart';
+        }
+      }
+
+      renderPosCartPanel();
+      if (appMode === 'preview') {
+        renderCustomerDisplay();
+      }
+      broadcastState();
+    }
+
+    function switchPosTab(tab) {
+      ['pos', 'orders', 'analytics'].forEach(t => {
+        const btn = document.getElementById(`nav-tab-${t}`);
+        const page = document.getElementById(`pos-page-${t}`);
+        if (t === tab) {
+          btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 bg-champagne-400 text-obsidian-950 shadow';
+          page.classList.remove('hidden');
+          page.classList.add('flex');
+        } else {
+          btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-400 hover:text-white';
+          page.classList.add('hidden');
+          page.classList.remove('flex');
+        }
+      });
+
+      if (tab === 'orders') renderOrdersLedger();
+      if (tab === 'analytics') renderExecutiveAnalytics();
+      lucide.createIcons();
+    }
+
+    function renderCategoryPills() {
+      const container = document.getElementById('pos-category-pills');
+      container.innerHTML = CATALOG_CATEGORIES.map(c => {
+        const active = selectedCat === c.id;
+        return `
+          <button onclick="selectCategory('${c.id}')"
+            class="px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${
+              active
+                ? 'bg-champagne-400 text-obsidian-950 shadow-sm'
+                : 'bg-obsidian-800 text-slate-400 hover:text-white border border-slate-800'
+            }">
+            ${c.label}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectCategory(catId) {
+      selectedCat = catId;
+      renderCategoryPills();
+      renderCatalog();
+    }
+
+    function renderCatalog() {
+      const grid = document.getElementById('pos-catalog-grid');
+      const keyword = (document.getElementById('pos-search-input')?.value || '').trim().toLowerCase();
+
+      const filtered = LUXURY_CATALOG.filter(item => {
+        const matchCat = selectedCat === 'all' || item.cat === selectedCat;
+        const matchSearch = !keyword || item.name.toLowerCase().includes(keyword) || item.sku.toLowerCase().includes(keyword);
+        return matchCat && matchSearch;
+      });
+
+      grid.innerHTML = filtered.map(item => `
+        <button onclick="addItemToOrder('${item.id}')"
+          class="group bg-obsidian-850 hover:bg-obsidian-800 border border-slate-800 hover:border-champagne-400/60 rounded-2xl p-3.5 text-left transition-all duration-200 flex flex-col justify-between active:scale-[0.97]">
+          <div>
+            <div class="w-full h-20 rounded-xl bg-gradient-to-br ${item.grad} border border-white/5 flex items-center justify-between px-3.5 mb-3 relative overflow-hidden">
+              <div class="w-11 h-11 rounded-xl bg-obsidian-950/70 border border-champagne-400/25 flex items-center justify-center text-champagne-300 group-hover:scale-110 transition-transform">
+                <i data-lucide="${item.icon}" class="w-5 h-5"></i>
+              </div>
+              <div class="text-right">
+                <span class="text-[10px] font-mono text-slate-400 block">${item.sku}</span>
+                <span class="inline-block mt-1 text-[9px] font-bold px-2 py-0.5 rounded bg-obsidian-950/80 text-champagne-200 border border-champagne-400/20">${item.stock}</span>
+              </div>
+            </div>
+            <h3 class="font-bold text-xs sm:text-sm text-white group-hover:text-champagne-200 line-clamp-1">${item.name}</h3>
+          </div>
+          <div class="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between tabular-nums">
+            <span class="font-mono font-bold text-xs sm:text-sm text-champagne-300">${formatNTD(item.price)}</span>
+            <span class="w-6 h-6 rounded-lg bg-obsidian-800 group-hover:bg-champagne-400 text-slate-300 group-hover:text-obsidian-950 flex items-center justify-center transition-colors">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            </span>
+          </div>
+        </button>
+      `).join('');
+
+      lucide.createIcons();
+    }
+
+    function handleVipChange(vipId) {
+      state.vipId = vipId;
+      const vip = VIP_PROFILES[vipId];
+      document.getElementById('vip-tier-badge').textContent = vip.badge;
+      syncAndRenderAll();
+      if (vipId !== 'walkin') {
+        showToast(`已識別 ${vip.name}（${vip.title}），同步推播歡迎禮遇至顧客手機`);
+      }
+    }
+
+    function addItemToOrder(id) {
+      if (state.screenState === 'complete') {
+        if (completeCountdownTimer) clearInterval(completeCountdownTimer);
+        state.screenState = 'cart';
+        state.lastOrder = null;
+      }
+      const product = LUXURY_CATALOG.find(p => p.id === id);
+      if (!product) return;
+
+      const found = state.cart.find(c => c.id === id);
+      if (found) {
+        found.qty += 1;
+      } else {
+        state.cart.push({ id: product.id, sku: product.sku, name: product.name, price: product.price, qty: 1 });
+      }
+      syncAndRenderAll();
+    }
+
+    function updateOrderQty(id, delta) {
+      const idx = state.cart.findIndex(c => c.id === id);
+      if (idx === -1) return;
+      state.cart[idx].qty += delta;
+      if (state.cart[idx].qty <= 0) {
+        state.cart.splice(idx, 1);
+      }
+      syncAndRenderAll();
+    }
+
+    function clearPosCart() {
+      state.cart = [];
+      state.screenState = 'idle';
+      syncAndRenderAll();
+    }
+
+    function renderPosCartPanel() {
+      const { subtotal, vip, discount, tax, grandTotal } = calculateFinancials();
+      const totalItems = state.cart.reduce((s, i) => s + i.qty, 0);
+
+      document.getElementById('pos-cart-count').textContent = totalItems;
+      document.getElementById('btn-clear-cart').disabled = state.cart.length === 0;
+      document.getElementById('btn-trigger-checkout').disabled = state.cart.length === 0;
+
+      const listEl = document.getElementById('pos-cart-items');
+      const emptyEl = document.getElementById('pos-cart-empty');
+
+      if (state.cart.length === 0) {
+        listEl.innerHTML = '';
+        listEl.appendChild(emptyEl);
+        emptyEl.classList.remove('hidden');
+      } else {
+        listEl.innerHTML = state.cart.map(item => `
+          <div class="bg-obsidian-900 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2 animate-fade-up tabular-nums">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] font-mono text-champagne-400">${item.sku}</span>
+                <p class="font-bold text-xs text-white truncate">${item.name}</p>
+              </div>
+              <p class="text-[11px] font-mono text-slate-400 mt-1">${formatNTD(item.price)} × ${item.qty}</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="updateOrderQty('${item.id}', -1)"
+                class="w-7 h-7 rounded-lg bg-obsidian-800 border border-slate-700 hover:border-rose-400 text-slate-300 flex items-center justify-center text-xs transition">
+                <i data-lucide="minus" class="w-3 h-3"></i>
+              </button>
+              <span class="w-6 text-center font-mono font-bold text-xs text-white">${item.qty}</span>
+              <button onclick="updateOrderQty('${item.id}', 1)"
+                class="w-7 h-7 rounded-lg bg-champagne-400 text-obsidian-950 flex items-center justify-center text-xs font-bold transition">
+                <i data-lucide="plus" class="w-3 h-3"></i>
+              </button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      document.getElementById('pos-subtotal').textContent = formatNTD(subtotal);
+      document.getElementById('pos-discount-label').textContent =
+        vip.discountRate > 0 ? `${vip.title} (${Math.round((1 - vip.discountRate) * 100)}折)` : 'VIP 會員禮遇折抵';
+      document.getElementById('pos-discount').textContent = `- ${formatNTD(discount)}`;
+      document.getElementById('pos-tax').textContent = formatNTD(tax);
+      document.getElementById('pos-grand-total').textContent = formatNTD(grandTotal);
+
+      lucide.createIcons();
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. 尊榮結帳彈窗與即時雙向電子簽名 (Interactive Digital Signature)
+    // -------------------------------------------------------------------------
+    function openCheckoutModal() {
+      if (state.cart.length === 0) return;
+      state.payMethod = 'card';
+      state.hasSigned = false;
+      cashTendered = 0;
+      document.getElementById('toggle-require-sig').checked = state.requireSignature;
+
+      updateCheckoutModalUI();
+      document.getElementById('modal-checkout').classList.remove('hidden');
+      clearPosSignatureMirrorCanvas();
+
+      state.screenState = 'payment';
+      broadcastState();
+      if (appMode === 'preview') renderCustomerDisplay();
+      lucide.createIcons();
+    }
+
+    function closeCheckoutModal() {
+      document.getElementById('modal-checkout').classList.add('hidden');
+      state.screenState = state.cart.length > 0 ? 'cart' : 'idle';
+      broadcastState();
+      if (appMode === 'preview') renderCustomerDisplay();
+    }
+
+    function selectCheckoutMethod(method) {
+      state.payMethod = method;
+      updateCheckoutModalUI();
+      broadcastState();
+      if (appMode === 'preview') renderCustomerDisplay();
+    }
+
+    function toggleSignatureRequirement(checked) {
+      state.requireSignature = checked;
+      const previewWrap = document.getElementById('pos-sig-preview-wrapper');
+      if (checked) {
+        previewWrap.classList.remove('hidden');
+      } else {
+        previewWrap.classList.add('hidden');
+      }
+      broadcastState();
+      if (appMode === 'preview') renderCustomerDisplay();
+    }
+
+    function addCashTender(val) {
+      cashTendered += val;
+      updateCheckoutModalUI();
+    }
+    function setExactCashTender() {
+      const { grandTotal } = calculateFinancials();
+      cashTendered = grandTotal;
+      updateCheckoutModalUI();
+    }
+    function resetCashTender() {
+      cashTendered = 0;
+      updateCheckoutModalUI();
+    }
+
+    function updateCheckoutModalUI() {
+      const { vip, grandTotal } = calculateFinancials();
+      document.getElementById('checkout-total-display').textContent = formatNTD(grandTotal);
+      document.getElementById('checkout-vip-tag').textContent = `${vip.name} · ${vip.title}`;
+
+      ['card', 'mobile', 'cash'].forEach(m => {
+        const btn = document.getElementById(`pay-opt-${m}`);
+        if (state.payMethod === m) {
+          btn.className = 'py-3 px-2 rounded-2xl border-2 border-champagne-400 bg-champagne-400/15 text-champagne-200 flex flex-col items-center gap-1.5 transition';
+        } else {
+          btn.className = 'py-3 px-2 rounded-2xl border border-slate-700 bg-obsidian-800 text-slate-300 hover:border-slate-500 flex flex-col items-center gap-1.5 transition';
+        }
+      });
+
+      const cashBox = document.getElementById('checkout-cash-box');
+      if (state.payMethod === 'cash') {
+        cashBox.classList.remove('hidden');
+        document.getElementById('checkout-cash-in').textContent = formatNTD(cashTendered);
+        const change = cashTendered >= grandTotal ? cashTendered - grandTotal : 0;
+        document.getElementById('checkout-cash-out').textContent = formatNTD(change);
+      } else {
+        cashBox.classList.add('hidden');
+      }
+    }
+
+    // 平板端：即時繪製從顧客手機傳來的簽名座標 (Normalized 0~1 座標轉畫布像素)
+    function drawSignatureStrokeOnPosMirror(stroke) {
+      const canvas = document.getElementById('pos-sig-mirror-canvas');
+      if (!canvas) return;
+      if (canvas.width !== canvas.offsetWidth || canvas.height !== canvas.offsetHeight) {
+        canvas.width = canvas.offsetWidth || 400;
+        canvas.height = canvas.offsetHeight || 128;
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.strokeStyle = '#F3E5AB';
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      ctx.beginPath();
+      ctx.moveTo(stroke.x0 * canvas.width, stroke.y0 * canvas.height);
+      ctx.lineTo(stroke.x1 * canvas.width, stroke.y1 * canvas.height);
+      ctx.stroke();
+
+      const statusEl = document.getElementById('pos-sig-status-text');
+      if (statusEl) {
+        statusEl.innerHTML = `<i data-lucide="check-circle" class="w-3.5 h-3.5 text-emerald-400"></i><span class="text-emerald-400 font-bold">已接收顧客即時電子簽名筆跡</span>`;
+        lucide.createIcons();
+      }
+    }
+
+    function clearPosSignatureMirrorCanvas() {
+      const canvas = document.getElementById('pos-sig-mirror-canvas');
+      if (canvas) {
+        canvas.width = canvas.offsetWidth || 400;
+        canvas.height = canvas.offsetHeight || 128;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      const statusEl = document.getElementById('pos-sig-status-text');
+      if (statusEl) {
+        statusEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-champagne-400 animate-ping"></span><span>等待顧客於 iPhone 副螢幕簽署...</span>`;
+      }
+    }
+
+    function clearRemoteSignature() {
+      state.hasSigned = false;
+      clearPosSignatureMirrorCanvas();
+      clientConns.forEach(c => { if (c && c.open) c.send({ type: 'REMOTE_CLEAR_SIG' }); });
+      if (appMode === 'preview') clearCustomerSignature(false);
+    }
+
+    // 手機端：綁定觸控與滑鼠電子簽名畫布並即時串流回 iPad
+    function bindCustomerSignatureCanvas(root) {
+      const canvas = root.querySelector('.cust-sig-canvas');
+      if (!canvas || canvas.dataset.bound === 'true') return;
+      canvas.dataset.bound = 'true';
+
+      let drawing = false;
+      let lastNormX = 0;
+      let lastNormY = 0;
+
+      function resizeCanvasKeepSize() {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0 && (canvas.width !== rect.width || canvas.height !== rect.height)) {
+          canvas.width = rect.width;
+          canvas.height = rect.height;
+        }
+      }
+
+      function getNormalizedPos(e) {
+        resizeCanvasKeepSize();
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return {
+          nx: Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)),
+          ny: Math.max(0, Math.min(1, (clientY - rect.top) / rect.height))
+        };
+      }
+
+      function startDraw(e) {
+        drawing = true;
+        const { nx, ny } = getNormalizedPos(e);
+        lastNormX = nx;
+        lastNormY = ny;
+      }
+
+      function moveDraw(e) {
+        if (!drawing) return;
+        if (e.cancelable) e.preventDefault();
+        const { nx, ny } = getNormalizedPos(e);
+
+        const ctx = canvas.getContext('2d');
+        ctx.strokeStyle = '#F3E5AB';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(lastNormX * canvas.width, lastNormY * canvas.height);
+        ctx.lineTo(nx * canvas.width, ny * canvas.height);
+        ctx.stroke();
+
+        const strokePayload = { x0: lastNormX, y0: lastNormY, x1: nx, y1: ny };
+        // 透過 PeerJS 或本機通道即時回傳筆跡座標給 iPad
+        if (hostConn && hostConn.open) {
+          hostConn.send({ type: 'SIG_STROKE', stroke: strokePayload });
+        }
+        if (localChannel) {
+          localChannel.postMessage({ type: 'SIG_STROKE', stroke: strokePayload });
+        }
+        if (appMode === 'preview') {
+          drawSignatureStrokeOnPosMirror(strokePayload);
+        }
+
+        lastNormX = nx;
+        lastNormY = ny;
+      }
+
+      function endDraw() {
+        drawing = false;
+      }
+
+      canvas.addEventListener('mousedown', startDraw);
+      canvas.addEventListener('mousemove', moveDraw);
+      window.addEventListener('mouseup', endDraw);
+
+      canvas.addEventListener('touchstart', startDraw, { passive: false });
+      canvas.addEventListener('touchmove', moveDraw, { passive: false });
+      canvas.addEventListener('touchend', endDraw);
+    }
+
+    function clearCustomerSignature(notifyHost = true) {
+      document.querySelectorAll('.cust-sig-canvas').forEach(canvas => {
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      });
+      if (notifyHost) {
+        if (hostConn && hostConn.open) hostConn.send({ type: 'SIG_CLEAR' });
+        if (localChannel) localChannel.postMessage({ type: 'SIG_CLEAR' });
+        if (appMode === 'preview') clearPosSignatureMirrorCanvas();
+      }
+    }
+
+    // 完成結帳並產生取件編號
+    function completeExecutiveOrder() {
+      const { vip, grandTotal } = calculateFinancials();
+      if (state.payMethod === 'cash' && cashTendered > 0 && cashTendered < grandTotal) {
+        showToast('實收現金不足應付總金額，請確認收款！');
+        return;
+      }
+
+      const paidCash = state.payMethod === 'cash'
+        ? (cashTendered >= grandTotal ? cashTendered : grandTotal)
+        : grandTotal;
+      const changeDue = state.payMethod === 'cash' ? Math.max(0, paidCash - grandTotal) : 0;
+
+      const methodLabels = {
+        card: '尊榮感應刷卡 / 黑卡',
+        mobile: '行動支付 (LINE Pay / 街口)',
+        cash: '現金收付'
+      };
+
+      const pickupNo = `#VIP-${state.orderSeq}`;
+      state.orderSeq += 1;
+
+      // 擷取簽名畫布快照保存於交易紀錄
+      const mirrorCanvas = document.getElementById('pos-sig-mirror-canvas');
+      const sigSnapshot = state.requireSignature && mirrorCanvas ? mirrorCanvas.toDataURL('image/png') : null;
+
+      const orderRecord = {
+        pickupNo,
+        total: grandTotal,
+        change: changeDue,
+        methodLabel: methodLabels[state.payMethod],
+        vipName: vip.name,
+        vipBadge: vip.badge,
+        isVip: vip.id !== 'walkin',
+        time: new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }),
+        items: JSON.parse(JSON.stringify(state.cart)),
+        sigSnapshot
+      };
+
+      state.orderHistory.unshift(orderRecord);
+      state.lastOrder = orderRecord;
+      state.hourlySales[state.hourlySales.length - 1] += Math.round(grandTotal / 1000);
+
+      // 重置購物車準備下一位貴賓
+      state.cart = [];
+      state.screenState = 'complete';
+      cashTendered = 0;
+
+      document.getElementById('modal-checkout').classList.add('hidden');
+      renderPosCartPanel();
+      broadcastState();
+      if (appMode === 'preview') renderCustomerDisplay();
+
+      startCompleteAutoReset();
+      showToast(`交易完成！已簽發取件編號 ${pickupNo}`);
+    }
+
+    function startCompleteAutoReset() {
+      if (completeCountdownTimer) clearInterval(completeCountdownTimer);
+      let sec = 6;
+      updateCompleteProgressUI(sec);
+
+      completeCountdownTimer = setInterval(() => {
+        sec -= 1;
+        updateCompleteProgressUI(Math.max(0, sec));
+        if (sec <= 0) {
+          clearInterval(completeCountdownTimer);
+          state.screenState = state.cart.length > 0 ? 'cart' : 'idle';
+          state.lastOrder = null;
+          broadcastState();
+          if (appMode === 'preview') renderCustomerDisplay();
+        }
+      }, 1000);
+    }
+
+    function updateCompleteProgressUI(sec) {
+      document.querySelectorAll('.cust-auto-sec').forEach(el => el.textContent = sec);
+      document.querySelectorAll('.cust-auto-bar').forEach(el => el.style.width = `${(sec / 6) * 100}%`);
+    }
+
+    // -------------------------------------------------------------------------
+    // 8. 交易紀錄與營運分析渲染 (Orders & Analytics Tabs)
+    // -------------------------------------------------------------------------
+    function renderOrdersLedger() {
+      document.getElementById('orders-count-pill').textContent = `共 ${state.orderHistory.length} 筆交易`;
+      const container = document.getElementById('orders-table-container');
+
+      if (state.orderHistory.length === 0) {
+        container.innerHTML = `<div class="p-12 text-center text-xs text-slate-500">本班次尚無已完成之交易紀錄，請於「收銀結帳」完成首筆訂單。</div>`;
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="divide-y divide-slate-800/80">
+          ${state.orderHistory.map(ord => `
+            <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-obsidian-800/40 transition">
+              <div class="space-y-1">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono font-bold text-sm text-champagne-300">${ord.pickupNo}</span>
+                  <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-obsidian-800 border border-slate-700 text-slate-300">${ord.vipName}</span>
+                  <span class="text-[11px] text-slate-500 font-mono">${ord.time}</span>
+                </div>
+                <p class="text-xs text-slate-300">${ord.items.map(i => `${i.name} ×${i.qty}`).join('、')}</p>
+                <p class="text-[11px] text-slate-500">${ord.methodLabel}</p>
+              </div>
+              <div class="flex items-center gap-4 self-end sm:self-center">
+                ${ord.sigSnapshot ? `<img src="${ord.sigSnapshot}" alt="顧客簽章" class="h-10 w-24 object-contain bg-obsidian-950 rounded-lg border border-slate-800 p-1" />` : ''}
+                <div class="text-right tabular-nums">
+                  <span class="text-[10px] text-slate-500 block">實收總額</span>
+                  <span class="font-mono font-bold text-base text-white">${formatNTD(ord.total)}</span>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderExecutiveAnalytics() {
+      const sessionRev = state.orderHistory.reduce((s, o) => s + o.total, 0);
+      const baseRev = 2480000; // 旗艦店當日早班累計基準營收
+      const totalRev = baseRev + sessionRev;
+      const totalOrders = 14 + state.orderHistory.length;
+      const avgTicket = Math.round(totalRev / totalOrders);
+
+      const vipOrders = 11 + state.orderHistory.filter(o => o.isVip).length;
+      const vipRatio = Math.round((vipOrders / totalOrders) * 100);
+
+      document.getElementById('kpi-total-rev').textContent = formatNTD(totalRev);
+      document.getElementById('kpi-avg-ticket').textContent = formatNTD(avgTicket);
+      document.getElementById('kpi-vip-ratio').textContent = `${vipRatio}%`;
+
+      const hours = ['11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00'];
+      const maxVal = Math.max(...state.hourlySales, 100);
+
+      document.getElementById('analytics-hourly-bars').innerHTML = state.hourlySales.map((val, idx) => {
+        const pct = Math.max(12, Math.round((val / maxVal) * 100));
+        const isCurrent = idx === state.hourlySales.length - 1;
+        return `
+          <div class="flex-1 flex flex-col items-center gap-2 h-full justify-end">
+            <span class="text-[10px] font-mono text-slate-400 tabular-nums">$${val}k</span>
+            <div class="w-full max-w-[38px] rounded-t-xl transition-all duration-500 ${
+              isCurrent
+                ? 'bg-gradient-to-t from-champagne-500 to-champagne-200 shadow-lg shadow-champagne-400/25'
+                : 'bg-obsidian-700 hover:bg-obsidian-600'
+            }" style="height: ${pct}%"></div>
+            <span class="text-[10px] font-mono text-slate-500">${hours[idx]}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // -------------------------------------------------------------------------
+    // 9. 顧客副螢幕模板掛載與四大智慧狀態渲染
+    // -------------------------------------------------------------------------
+    function mountCustomerTemplate(slotId) {
+      const slot = document.getElementById(slotId);
+      const tpl = document.getElementById('tpl-customer-display');
+      slot.innerHTML = '';
+      slot.appendChild(tpl.content.cloneNode(true));
+      slot.querySelectorAll('.cust-root').forEach(root => bindCustomerSignatureCanvas(root));
+    }
+
+    function showCustomerGate() {
+      document.querySelectorAll('.cust-connect-gate').forEach(el => {
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+      });
+    }
+    function hideCustomerGate() {
+      document.querySelectorAll('.cust-connect-gate').forEach(el => {
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      });
+    }
+    function reopenConnectGate() {
+      if (appMode === 'customer') showCustomerGate();
+    }
+
+    function connectCustomerFromGate(btn) {
+      const gate = btn.closest('.cust-connect-gate');
+      const val = gate.querySelector('.cust-room-field').value.trim();
+      if (!/^\d{4}$/.test(val)) {
+        showToast('請輸入正確的 4 位數配對代碼');
+        return;
+      }
+      roomCode = val;
+      window.history.replaceState({}, '', `${window.location.pathname}?mode=customer&room=${roomCode}`);
+      hideCustomerGate();
+      initCustomerClientPeer(roomCode);
+    }
+
+    function renderCustomerDisplay() {
+      const { subtotal, vip, discount, tax, grandTotal } = calculateFinancials();
+      const camp = LUXURY_CAMPAIGNS[campaignIndex % LUXURY_CAMPAIGNS.length];
+
+      document.querySelectorAll('.cust-root').forEach(root => {
+        bindCustomerSignatureCanvas(root);
+
+        // 1. VIP 歡迎橫幅同步
+        const vipBanner = root.querySelector('.cust-vip-banner');
+        if (vip && vip.id !== 'walkin') {
+          vipBanner.classList.remove('hidden');
+          root.querySelector('.cust-vip-welcome').textContent = vip.welcome;
+          root.querySelector('.cust-vip-perk').textContent = vip.perk;
+          root.querySelector('.cust-vip-badge').textContent = vip.badge;
+        } else {
+          vipBanner.classList.add('hidden');
+        }
+
+        // 切換四大狀態容器
+        const vIdle = root.querySelector('.cust-view-idle');
+        const vCart = root.querySelector('.cust-view-cart');
+        const vPay = root.querySelector('.cust-view-payment');
+        const vDone = root.querySelector('.cust-view-complete');
+
+        [vIdle, vCart, vPay, vDone].forEach(el => {
+          el.classList.add('hidden');
+          el.classList.remove('flex');
+        });
+
+        if (state.screenState === 'idle') {
+          vIdle.classList.remove('hidden');
+          vIdle.classList.add('flex');
+
+          root.querySelector('.cust-signage-stage').innerHTML = `
+            <div class="absolute inset-0 bg-gradient-to-br ${camp.gradient} animate-ken-burns pointer-events-none"></div>
+            <div class="relative z-10 h-full p-6 sm:p-8 flex flex-col justify-between">
+              <div class="space-y-3 mt-2">
+                <span class="inline-block px-3 py-1 rounded-full bg-obsidian-950/70 border border-champagne-400/35 text-[10px] font-mono tracking-[0.2em] text-champagne-300">
+                  ${camp.eyebrow}
+                </span>
+                <h2 class="font-serif text-3xl sm:text-4xl font-bold text-white leading-tight whitespace-pre-line tracking-tight">
+                  ${camp.headline}
+                </h2>
+                <p class="text-xs sm:text-sm text-slate-300 font-light leading-relaxed max-w-sm">
+                  ${camp.subtext}
+                </p>
+              </div>
+              <div class="my-auto flex items-center justify-center">
+                <div class="w-28 h-28 sm:w-32 sm:h-32 rounded-[2rem] bg-obsidian-950/60 backdrop-blur-xl border border-champagne-400/30 flex items-center justify-center text-champagne-300 shadow-2xl">
+                  <i data-lucide="${camp.icon}" class="w-14 h-14 stroke-[1.5]"></i>
+                </div>
+              </div>
+            </div>
+          `;
+
+          root.querySelector('.cust-signage-dots').innerHTML = LUXURY_CAMPAIGNS.map((_, idx) => `
+            <span class="h-1 rounded-full transition-all ${idx === campaignIndex ? 'w-6 bg-champagne-400' : 'w-1.5 bg-slate-700'}"></span>
+          `).join('');
+
+        } else if (state.screenState === 'cart') {
+          vCart.classList.remove('hidden');
+          vCart.classList.add('flex');
+
+          root.querySelector('.cust-mini-campaign-text').textContent = camp.headline.replace('\n', ' · ');
+          const totalQty = state.cart.reduce((s, i) => s + i.qty, 0);
+          root.querySelector('.cust-cart-badge').textContent = `${totalQty} 項典藏`;
+
+          const listEl = root.querySelector('.cust-cart-list');
+          listEl.innerHTML = state.cart.map(item => `
+            <div class="bg-obsidian-850 border border-slate-800/90 rounded-2xl p-3.5 flex items-center justify-between gap-3 animate-fade-up tabular-nums">
+              <div class="min-w-0">
+                <span class="text-[10px] font-mono text-champagne-400 block">${item.sku}</span>
+                <p class="font-bold text-sm text-white truncate mt-0.5">${item.name}</p>
+              </div>
+              <div class="text-right shrink-0">
+                <span class="text-xs font-mono text-slate-400 block">× ${item.qty}</span>
+                <span class="font-mono font-bold text-sm text-champagne-200">${formatNTD(item.price * item.qty)}</span>
+              </div>
+            </div>
+          `).join('');
+          listEl.scrollTop = listEl.scrollHeight;
+
+          root.querySelector('.cust-subtotal').textContent = formatNTD(subtotal);
+          const discRow = root.querySelector('.cust-discount-row');
+          if (discount > 0) {
+            discRow.classList.remove('hidden');
+            root.querySelector('.cust-discount-name').textContent = `${vip.title}折抵`;
+            root.querySelector('.cust-discount-amt').textContent = `- ${formatNTD(discount)}`;
+          } else {
+            discRow.classList.add('hidden');
+          }
+          root.querySelector('.cust-tax').textContent = formatNTD(tax);
+          root.querySelector('.cust-grand-total').textContent = formatNTD(grandTotal);
+
+        } else if (state.screenState === 'payment') {
+          vPay.classList.remove('hidden');
+          vPay.classList.add('flex');
+
+          root.querySelector('.cust-pay-total').textContent = formatNTD(grandTotal);
+          const nfcVis = root.querySelector('.cust-nfc-visual');
+          const qrVis = root.querySelector('.cust-qr-visual');
+
+          if (state.payMethod === 'mobile') {
+            root.querySelector('.cust-pay-pill').innerHTML = '<i data-lucide="qr-code" class="w-3.5 h-3.5"></i> 行動支付掃碼';
+            root.querySelector('.cust-pay-heading').textContent = '請開啟 LINE Pay / 街口掃碼';
+            nfcVis.classList.add('hidden');
+            qrVis.classList.remove('hidden');
+          } else if (state.payMethod === 'cash') {
+            root.querySelector('.cust-pay-pill').innerHTML = '<i data-lucide="banknote" class="w-3.5 h-3.5"></i> 現金禮賓收付';
+            root.querySelector('.cust-pay-heading').textContent = '請將現金交予您的專屬禮賓人員';
+            nfcVis.classList.remove('hidden');
+            qrVis.classList.add('hidden');
+          } else {
+            root.querySelector('.cust-pay-pill').innerHTML = '<i data-lucide="credit-card" class="w-3.5 h-3.5"></i> 尊榮感應刷卡';
+            root.querySelector('.cust-pay-heading').textContent = '請感應您的黑卡或行動裝置';
+            nfcVis.classList.remove('hidden');
+            qrVis.classList.add('hidden');
+          }
+
+          // 電子簽名板顯示控制
+          const sigSec = root.querySelector('.cust-signature-section');
+          if (state.requireSignature) {
+            sigSec.classList.remove('hidden');
+          } else {
+            sigSec.classList.add('hidden');
+          }
+
+        } else if (state.screenState === 'complete' && state.lastOrder) {
+          vDone.classList.remove('hidden');
+          vDone.classList.add('flex');
+
+          const ord = state.lastOrder;
+          root.querySelector('.cust-pickup-code').textContent = ord.pickupNo;
+          root.querySelector('.cust-done-method').textContent = ord.methodLabel;
+
+          const chgRow = root.querySelector('.cust-done-change-row');
+          if (ord.change > 0) {
+            chgRow.classList.remove('hidden');
+            root.querySelector('.cust-done-change').textContent = formatNTD(ord.change);
+          } else {
+            chgRow.classList.add('hidden');
+          }
+        }
+      });
+
+      lucide.createIcons();
+    }
+
+    function startCampaignLoop() {
+      if (campaignTimer) clearInterval(campaignTimer);
+      campaignTimer = setInterval(() => {
+        campaignIndex = (campaignIndex + 1) % LUXURY_CAMPAIGNS.length;
+        if (state.screenState === 'idle' || state.screenState === 'cart') {
+          renderCustomerDisplay();
+        }
+      }, 6000);
+    }
+
+    function updateClocks() {
+      const t = new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
+      document.querySelectorAll('.cust-clock').forEach(el => el.textContent = t);
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('luxury-toast');
+      document.getElementById('luxury-toast-msg').textContent = msg;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 3000);
+    }
+  </script>
+</body>
+</html>
